@@ -280,6 +280,7 @@ export interface ProductionState {
   readonly has_thumbnail?: boolean;
   readonly thumbnail_url?: string | null;
   readonly has_final_video?: boolean;
+  readonly has_upload_meta?: boolean;
   readonly final_video_url?: string | null;
 }
 
@@ -330,6 +331,7 @@ export interface UploadMeta {
   description: string;
   hashtags: string[];
   tags: string[];
+  focus_keyword?: string;
   pinned_comment: string;
   altered_content: boolean;
   made_for_kids: boolean;
