@@ -199,5 +199,6 @@ class ProductionState(BaseModel):
 
     # 최종 쇼츠 렌더링 결과
     has_final_video: bool = False
+    has_upload_meta: bool = False
     final_video_url: str | None = None
 
