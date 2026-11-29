@@ -6,6 +6,8 @@ interface ReferenceTranscriptPanelProps {
   readonly isSttBusy: boolean;
   readonly onExtractAudio: () => void;
   readonly onRunStt: () => void;
+  /** 파이프라인에서 선택한 단계. 해당 단계 버튼을 강조한다 (없으면 진행 상태 기준). */
+  readonly activeStep?: "extract-audio" | "stt";
 }
 
 export function ReferenceTranscriptPanel({
@@ -15,8 +17,10 @@ export function ReferenceTranscriptPanel({
   isAudioBusy,
   isSttBusy,
   onExtractAudio,
-  onRunStt
+  onRunStt,
+  activeStep
 }: ReferenceTranscriptPanelProps) {
+  const focusStep = activeStep ?? (hasAudio ? "stt" : "extract-audio");
   return (
     <section className="panel" aria-labelledby="transcript-title">
       <div className="section-header">
@@ -33,7 +37,8 @@ export function ReferenceTranscriptPanel({
 
       <div className="transcript-actions">
         <button
-          className={hasAudio ? "secondary-button" : "primary-button"}
+          className={focusStep === "extract-audio" ? "primary-button" : "secondary-button"}
+          aria-current={activeStep === "extract-audio" ? "step" : undefined}
           disabled={isAudioBusy || isSttBusy || !hasSelectedReference}
           onClick={onExtractAudio}
           type="button"
@@ -47,7 +52,8 @@ export function ReferenceTranscriptPanel({
           )}
         </button>
         <button
-          className={hasAudio ? "primary-button" : "secondary-button"}
+          className={focusStep === "stt" ? "primary-button" : "secondary-button"}
+          aria-current={activeStep === "stt" ? "step" : undefined}
           disabled={isAudioBusy || isSttBusy || !hasAudio}
           onClick={onRunStt}
           title={!hasAudio ? "2. Extract audio를 먼저 실행해주세요" : undefined}
