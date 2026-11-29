@@ -2,9 +2,12 @@ import { useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 import { draftUploadMeta, fetchUploadMeta, saveUploadMeta } from "../api";
 import type { UploadMeta, UploadMetaResponse } from "../types";
+import { buildSeoChecklist, seoScore } from "./seoChecklist";
 
 type Props = {
   readonly projectId: string;
+  /** 저장 성공 후 호출 (파이프라인 9단계 상태 갱신용) */
+  readonly onSaved?: () => void;
 };
 
 const box: CSSProperties = {
@@ -34,6 +37,8 @@ const label: CSSProperties = { fontSize: "12px", fontWeight: 700, color: "#94a3b
 const smallButton: CSSProperties = { padding: "4px 10px", fontSize: "12px" };
 const levelIcon = { error: "❌", warning: "⚠️", ok: "✅" } as const;
 const levelColor = { error: "#f87171", warning: "#fbbf24", ok: "#4ade80" } as const;
+const seoMark = { pass: "[ㅇ]", fail: "[x]", na: "[-]" } as const;
+const seoColor = { pass: "#4ade80", fail: "#f87171", na: "#94a3b8" } as const;
 
 const splitList = (value: string): string[] =>
   value
@@ -41,7 +46,7 @@ const splitList = (value: string): string[] =>
     .map((v) => v.trim())
     .filter(Boolean);
 
-export function UploadMetaPanel({ projectId }: Props) {
+export function UploadMetaPanel({ projectId, onSaved }: Props) {
   const [data, setData] = useState<UploadMetaResponse | null>(null);
   const [meta, setMeta] = useState<UploadMeta | null>(null);
   const [hashtagsText, setHashtagsText] = useState("");
@@ -57,6 +62,11 @@ export function UploadMetaPanel({ projectId }: Props) {
     setHashtagsText(res.meta.hashtags.join(" "));
     setTagsText(res.meta.tags.join(", "));
     setDirty(!res.saved);
+  };
+
+  const save = async () => {
+    await run(() => saveUploadMeta(projectId, currentMeta()));
+    onSaved?.();
   };
 
   const run = async (action: () => Promise<UploadMetaResponse>) => {
@@ -116,6 +126,14 @@ export function UploadMetaPanel({ projectId }: Props) {
     .filter(Boolean)
     .map((h) => (h.startsWith("#") ? h : `#${h}`))
     .join(" ");
+  const seoItems = buildSeoChecklist({
+    title: meta.title,
+    description: meta.description,
+    hashtags: hashtagsText.split(/[\s,]+/).filter(Boolean),
+    tags: splitList(tagsText),
+    focusKeyword: meta.focus_keyword ?? ""
+  });
+  const score = seoScore(seoItems);
   const descriptionForCopy = hashtagsPreview ? `${meta.description.trimEnd()}\n\n${hashtagsPreview}` : meta.description;
 
   return (
@@ -144,7 +162,7 @@ export function UploadMetaPanel({ projectId }: Props) {
             className="secondary-button"
             style={{ ...smallButton, borderColor: "#38bdf8" }}
             disabled={busy}
-            onClick={() => void run(() => saveUploadMeta(projectId, currentMeta()))}
+            onClick={() => void save()}
           >
             💾 저장 + 정책 점검
           </button>
@@ -220,6 +238,16 @@ export function UploadMetaPanel({ projectId }: Props) {
       </div>
 
       <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+        <span style={label}>핵심 키워드 (SEO 체크 기준 · 제목 앞쪽·설명 첫 150자·태그에 들어가야 함)</span>
+        <input
+          style={field}
+          value={meta.focus_keyword ?? ""}
+          placeholder="예: 한국 드라마"
+          onChange={(e) => update({ focus_keyword: e.target.value })}
+        />
+      </div>
+
+      <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <span style={label}>고정 댓글 (댓글 참여 유도)</span>
           {copyButton("pinned", meta.pinned_comment)}
@@ -248,6 +276,23 @@ export function UploadMetaPanel({ projectId }: Props) {
           />
           아동용 콘텐츠
         </label>
+      </div>
+
+      <div style={{ borderTop: "1px solid rgba(255,255,255,0.1)", paddingTop: "0.7rem" }}>
+        <span style={label}>
+          SEO 체크리스트 - {score.passed}/{score.total} (입력하는 대로 바로 점검 · [-]는 Shorts 해당 없음)
+        </span>
+        <ul style={{ listStyle: "none", padding: 0, margin: "6px 0 0", display: "flex", flexDirection: "column", gap: "5px" }}>
+          {seoItems.map((item) => (
+            <li key={item.label} style={{ fontSize: "12px" }}>
+              <span style={{ color: seoColor[item.status], fontWeight: 700 }}>{seoMark[item.status]}</span>{" "}
+              {item.label} - <span style={{ color: "#cbd5e1" }}>{item.detail}</span>
+              {item.status !== "pass" && item.hint ? (
+                <div style={{ color: "#94a3b8", margin: "2px 0 0 28px" }}>💡 {item.hint}</div>
+              ) : null}
+            </li>
+          ))}
+        </ul>
       </div>
 
       {data && (
