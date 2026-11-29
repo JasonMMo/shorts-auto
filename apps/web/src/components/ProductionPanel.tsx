@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import type { CameraMovementItem, MotionRecommendationItem, ProductionState, VisualStyleItem } from "../types";
 import { fetchVisualStyles, recommendSceneMotion } from "../api";
+import { UploadMetaPanel } from "./UploadMetaPanel";
 import {
   IMAGE_MODELS,
   VIDEO_MODELS,
@@ -3164,6 +3165,8 @@ export function ProductionPanel({
                 </div>
               </div>
             )}
+
+            {hasFinalVideo && <UploadMetaPanel projectId={projectId} />}
           </div>
         </div>
       )}
