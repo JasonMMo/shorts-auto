@@ -30,6 +30,7 @@ class UploadMeta(BaseModel):
     description: str = ""
     hashtags: list[str] = Field(default_factory=list)
     tags: list[str] = Field(default_factory=list)
+    focus_keyword: str = ""  # SEO 핵심 키워드 (제목·설명 앞부분·태그에 들어가야 함)
     pinned_comment: str = ""
     altered_content: bool = False
     made_for_kids: bool = False
@@ -126,12 +127,14 @@ def build_draft(project_dir: Path) -> UploadMeta:
     tail = str((candidate.get("loop_design") or {}).get("tail_bridge") or "").strip()
     pinned = question or tail
 
+    tags = _split_keywords(candidate.get("keywords"))
     return UploadMeta(
         title=options[0] if options else "",
         title_options=options,
         description=description,
         hashtags=hashtags,
-        tags=_split_keywords(candidate.get("keywords")),
+        tags=tags,
+        focus_keyword=tags[0] if tags else "",
         pinned_comment=pinned,
     )
 
