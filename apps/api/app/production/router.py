@@ -51,6 +51,14 @@ from app.production.service import (
     update_scene_prompts_for_project,
 )
 from app.production.renderer import render_final_shorts, resolve_project_shorts_title
+from app.production.upload_meta import (
+    UploadMeta,
+    UploadMetaResponse,
+    build_draft,
+    build_response,
+    load_upload_meta,
+    save_upload_meta,
+)
 from app.projects.service import _display_name, read_project, save_project
 
 
@@ -618,6 +626,24 @@ def create_production_router(
             raise
         except Exception as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @router.get("/upload-meta", response_model=UploadMetaResponse)
+    def get_upload_meta(project_id: str, outputs: Path = Depends(outputs_dir_provider)):
+        path = project_dir(outputs, project_id)
+        saved = load_upload_meta(path)
+        if saved is not None:
+            return build_response(path, saved, saved=True)
+        return build_response(path, build_draft(path), saved=False)
+
+    @router.post("/upload-meta/draft", response_model=UploadMetaResponse)
+    def draft_upload_meta(project_id: str, outputs: Path = Depends(outputs_dir_provider)):
+        path = project_dir(outputs, project_id)
+        return build_response(path, build_draft(path), saved=False)
+
+    @router.put("/upload-meta", response_model=UploadMetaResponse)
+    def put_upload_meta(project_id: str, meta: UploadMeta, outputs: Path = Depends(outputs_dir_provider)):
+        path = project_dir(outputs, project_id)
+        return build_response(path, save_upload_meta(path, meta), saved=True)
 
     @router.get("/thumbnail")
     def get_thumbnail(project_id: str, outputs: Path = Depends(outputs_dir_provider)):
