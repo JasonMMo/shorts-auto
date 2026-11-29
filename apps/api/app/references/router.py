@@ -38,8 +38,8 @@ from app.references.models import (
 from app.references.ai_clients import (
     AnalysisClient,
     ClaudeAnalysisClient,
-    LocalWhisperTranscriptionClient,
     TranscriptionClient,
+    create_reference_transcription_client,
     write_reference_stt_outputs,
 )
 from app.references.youtube import YouTubeClient, sort_by_vs_ratio
@@ -58,7 +58,7 @@ def create_references_router(
     settings_provider: Callable[[], AppSettings],
     youtube_client_factory: Callable[[str], YouTubeClient] = YouTubeClient,
     audio_extractor: Callable[[Path, str, str], Path] = extract_reference_audio,
-    transcription_client_factory: Callable[[str, str], TranscriptionClient] = LocalWhisperTranscriptionClient,
+    transcription_client_factory: Callable[[str, str], TranscriptionClient] = create_reference_transcription_client,
     analysis_client_factory: Callable[..., AnalysisClient] = ClaudeAnalysisClient,
 ) -> APIRouter:
     router = APIRouter(prefix="/api/projects/{project_id}/reference", tags=["reference"])
