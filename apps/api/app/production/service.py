@@ -2380,6 +2380,7 @@ def get_production_state(project_dir: Path, project_id: str | None = None) -> Pr
         has_thumbnail=has_thumbnail,
         thumbnail_url=thumbnail_url,
         has_final_video=has_final_video,
+        has_upload_meta=(project_dir / "upload_meta.json").exists(),
         final_video_url=final_video_url,
     )
 
