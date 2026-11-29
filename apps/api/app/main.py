@@ -26,7 +26,7 @@ from app.core.settings import load_settings
 from app.jobs.router import create_jobs_router
 from app.projects.router import create_projects_router
 from app.references.audio import extract_reference_audio
-from app.references.ai_clients import ClaudeAnalysisClient, LocalWhisperTranscriptionClient
+from app.references.ai_clients import ClaudeAnalysisClient, create_reference_transcription_client
 from app.references.router import create_references_router
 from app.production.router import create_production_router
 from app.references.youtube import YouTubeClient
@@ -37,7 +37,7 @@ def create_app(
     repo_root: Path | None = None,
     youtube_client_factory=YouTubeClient,
     audio_extractor=extract_reference_audio,
-    transcription_client_factory=LocalWhisperTranscriptionClient,
+    transcription_client_factory=create_reference_transcription_client,
     analysis_client_factory=ClaudeAnalysisClient,
 ) -> FastAPI:
     root = repo_root or find_repo_root()
