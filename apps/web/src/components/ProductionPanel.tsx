@@ -1,7 +1,6 @@
 import { useEffect, useState, useRef } from "react";
 import type { CameraMovementItem, MotionRecommendationItem, ProductionState, VisualStyleItem } from "../types";
 import { fetchVisualStyles, recommendSceneMotion } from "../api";
-import { UploadMetaPanel } from "./UploadMetaPanel";
 import {
   IMAGE_MODELS,
   VIDEO_MODELS,
@@ -175,6 +174,8 @@ interface ProductionPanelProps {
   readonly onGenerateThumbnail?: (model?: string, prompt?: string) => void;
   readonly onSetThumbnailFromScene?: (sceneId?: number) => void;
   readonly onDeleteThumbnail?: () => void;
+  /** "production": 1~4단계 제작 카드만, "render": 최종 렌더 섹션만, "all": 전체 */
+  readonly view?: "all" | "production" | "render";
 }
 
 export function ProductionPanel({
@@ -200,7 +201,8 @@ export function ProductionPanel({
   onUploadThumbnail,
   onGenerateThumbnail,
   onSetThumbnailFromScene,
-  onDeleteThumbnail
+  onDeleteThumbnail,
+  view = "all"
 }: ProductionPanelProps) {
   const [expandedPromptId, setExpandedPromptId] = useState<number | null>(null);
   const [imageModel, setImageModel] = useState<string>("flow_nano_pro");
@@ -707,8 +709,10 @@ export function ProductionPanel({
     <section className="panel production-panel" aria-labelledby="production-title">
       <div className="section-header">
         <div>
-          <p className="eyebrow">Production & Visual Continuity</p>
-          <h2 id="production-title">TTS Voice & Video Scene Continuity</h2>
+          <p className="eyebrow">{view === "render" ? "Render & Output" : "Production & Visual Continuity"}</p>
+          <h2 id="production-title">
+            {view === "render" ? "최종 9:16 쇼츠 렌더링" : "TTS Voice & Video Scene Continuity"}
+          </h2>
         </div>
         <div style={{ display: "flex", gap: "0.6rem", flexWrap: "wrap", alignItems: "center" }}>
           {/* 간결한 현재 작업 상태 뱃지만 유지 (실제 액션 버튼들은 아래 1~4단계 파이프라인 카드에 배치) */}
@@ -837,6 +841,7 @@ export function ProductionPanel({
         </p>
       ) : (
         <div className="production-content" style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
+          {view !== "render" && (<>
           
           {/* ========================================================================= */}
           {/* 🎙️ STEP 1. TTS 나레이션 음성 생성 & 씬 분할                               */}
@@ -1304,18 +1309,100 @@ export function ProductionPanel({
                 );
               })()}
             </div>
+            {/* 💡 시작 가이드 안내 배너 (씬이 설계된 후 표시) */}
+            {videoScenes.length > 0 && (
+              <div
+                style={{
+                  background: "#f0f9ff",
+                  border: "1.5px solid #38bdf8",
+                  borderRadius: "8px",
+                  padding: "0.9rem 1.1rem",
+                  marginTop: "1rem",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "0.45rem",
+                  boxShadow: "0 1px 3px rgba(0,0,0,0.05)"
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                  <span style={{ fontSize: "18px" }}>🚀</span>
+                  <strong style={{ color: "#0369a1", fontSize: "1rem" }}>이미지 & 비디오 제작 시작 가이드</strong>
+                </div>
+                <div style={{ fontSize: "0.88rem", color: "#1e293b", lineHeight: "1.6" }}>
+                  <p style={{ margin: "0 0 0.35rem 0" }}>
+                    대본을 바탕으로 <strong>총 {videoScenes.length}개 씬의 이미지 & 비디오 프롬프트가 이미 100% 설계 완료</strong>되어 있습니다.
+                  </p>
+                  <div style={{ display: "flex", flexDirection: "column", gap: "0.25rem", background: "white", padding: "0.6rem 0.8rem", borderRadius: "6px", border: "1px solid #e0f2fe" }}>
+                    <div>
+                      <strong style={{ color: "#0284c7" }}>• [순차 진행 권장]:</strong> <strong>4단계 Scene 1</strong>의 <strong>[🖼️ 이미지 생성 ({currentImageModel.name})]</strong>을 먼저 눌러 시작 이미지를 뽑으세요. 이미지가 마음에 들면 활성화되는 <strong>[🎬 비디오 생성 ({currentVideoModel.name})]</strong>을 눌러 영상 클립을 완성합니다.
+                    </div>
+                    <div>
+                      <strong style={{ color: "#7c3aed" }}>• [일괄 진행]:</strong> 상단 큰 버튼 <strong>[🖼️ 전체 씬 AI 이미지 일괄 생성]</strong>을 누르면 {videoScenes.length}개 씬의 시작 이미지가 한 번에 일괄 생성됩니다.
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+            {/* 컨셉 키트 요약 카드 */}
+            {conceptKit && (
+              <div style={{ marginTop: "1rem", background: "#f8fafc", border: "1px solid #cbd5e1", borderRadius: "8px", padding: "1rem" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.5rem" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                    <strong style={{ color: "#0284c7" }}>🎨 Visual Concept Kit ({currentStyleObj.name})</strong>
+                    {currentStyleObj.best_for && (
+                      <span style={{ fontSize: "11px", background: "#e0f2fe", color: "#0369a1", padding: "2px 6px", borderRadius: "4px", fontWeight: "bold" }}>
+                        추천: {currentStyleObj.best_for.split(",")[0]}
+                      </span>
+                    )}
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                    <button
+                      type="button"
+                      onClick={openStyleModal}
+                      style={{
+                        background: "rgba(2, 132, 199, 0.1)",
+                        border: "1px solid #0284c7",
+                        color: "#0284c7",
+                        borderRadius: "6px",
+                        padding: "3px 10px",
+                        fontSize: "12px",
+                        fontWeight: "bold",
+                        cursor: "pointer"
+                      }}
+                    >
+                      🎨 스타일 변경
+                    </button>
+                    <span className="count-pill">9:16 Portrait</span>
+                  </div>
+                </div>
+                <p style={{ margin: "0.25rem 0", fontSize: "0.9rem", color: "#1e293b" }}>
+                  <strong>스타일 가이드:</strong> {conceptKit.visual_style}
+                </p>
+                <p style={{ margin: "0.25rem 0", fontSize: "0.85rem", color: "#475569" }}>
+                  <strong>조명 & 색감:</strong> {conceptKit.color_and_lighting}
+                </p>
+                <div style={{ marginTop: "0.5rem", display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
+                  {conceptKit.core_objects.map((obj, i) => (
+                    <span key={i} style={{ fontSize: "11px", background: "#e2e8f0", color: "#334155", padding: "2px 8px", borderRadius: "4px", border: "1px solid #cbd5e1" }}>
+                      {currentStyleObj.icon || "🏺"} {obj}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
+
 
           {/* ========================================================================= */}
           {/* 🎬 STEP 4. 전체 씬 AI 영상 생성 & Remotion 렌더링                          */}
           {/* ========================================================================= */}
           <div
             style={{
-              background: "linear-gradient(180deg, rgba(30, 41, 59, 0.95) 0%, rgba(15, 23, 42, 0.98) 100%)",
-              border: "1.5px solid rgba(168, 85, 247, 0.4)",
+              background: "#ffffff",
+              border: "1.5px solid #cbd5e1",
               borderRadius: "12px",
               padding: "1.1rem 1.25rem",
-              boxShadow: "0 4px 20px rgba(0, 0, 0, 0.25)",
+              boxShadow: "0 1px 3px rgba(0,0,0,0.05)",
               display: "flex",
               flexDirection: "column",
               gap: "0.9rem"
@@ -1325,7 +1412,7 @@ export function ProductionPanel({
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
               <div>
                 <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                  <strong style={{ fontSize: "15px", color: "#f8fafc" }}>
+                  <strong style={{ fontSize: "15px", color: "#0f172a" }}>
                     🎬 4단계. 전체 씬 AI 영상 생성 & 쇼츠 렌더링
                   </strong>
                   <button
@@ -1334,7 +1421,7 @@ export function ProductionPanel({
                     style={{
                       background: "rgba(168, 85, 247, 0.25)",
                       border: "1px solid #a855f7",
-                      color: "#d8b4fe",
+                      color: "#7c3aed",
                       padding: "3px 8px",
                       borderRadius: "6px",
                       fontSize: "12px",
@@ -1346,7 +1433,7 @@ export function ProductionPanel({
                     🎬 모델: {currentVideoModel.name} ▾
                   </button>
                 </div>
-                <p style={{ margin: "4px 0 0 0", fontSize: "12px", color: "#94a3b8" }}>
+                <p style={{ margin: "4px 0 0 0", fontSize: "12px", color: "#64748b" }}>
                   각 씬의 [앞 씬 매칭] 설정에 따라 원테이크 보간 비디오를 생성하고, 1.2배속 음성+자막과 함께 최종 쇼츠로 자동 합성합니다.
                 </p>
               </div>
@@ -1395,12 +1482,12 @@ export function ProductionPanel({
                       style={{
                         padding: "10px 18px",
                         background: hasExistingVideo
-                          ? "rgba(255, 255, 255, 0.08)"
+                          ? "#ffffff"
                           : "linear-gradient(90deg, #7c3aed 0%, #db2777 100%)",
-                        border: hasExistingVideo ? "1px solid rgba(255, 255, 255, 0.2)" : "none",
+                        border: hasExistingVideo ? "1.5px solid #7c3aed" : "none",
                         boxShadow: hasExistingVideo ? "none" : "0 4px 14px rgba(124, 58, 237, 0.4)",
                         fontWeight: "bold",
-                        color: "#ffffff",
+                        color: hasExistingVideo ? "#6d28d9" : "#ffffff",
                         fontSize: "13.5px",
                         cursor: "pointer"
                       }}
@@ -1442,16 +1529,16 @@ export function ProductionPanel({
                 border: "1px dashed rgba(168, 85, 247, 0.45)",
                 borderRadius: "8px",
                 fontSize: "12px",
-                color: "#e2e8f0"
+                color: "#334155"
               }}
             >
-              <span style={{ color: "#c084fc", fontWeight: "bold" }}>🏷️ 쇼츠 상단 고정 타이틀:</span>
+              <span style={{ color: "#7c3aed", fontWeight: "bold" }}>🏷️ 쇼츠 상단 고정 타이틀:</span>
               {videoTitle.trim() ? (
-                <span style={{ color: "#38bdf8", fontWeight: "bold", whiteSpace: "pre-line" }}>
+                <span style={{ color: "#0284c7", fontWeight: "bold", whiteSpace: "pre-line" }}>
                   "{videoTitle.replace(/\n/g, " / ")}"
                 </span>
               ) : (
-                <span style={{ color: "#94a3b8", fontStyle: "italic" }}>
+                <span style={{ color: "#64748b", fontStyle: "italic" }}>
                   (대본 초안 피드백 밑에서 입력한 제목이 여기에 자동 반영됩니다 / 비워둘 경우 제목 생략)
                 </span>
               )}
@@ -1470,7 +1557,7 @@ export function ProductionPanel({
                   border: "1px solid #ef4444",
                   borderRadius: "8px",
                   fontSize: "13px",
-                  color: "#fca5a5",
+                  color: "#dc2626",
                   fontWeight: 600,
                 }}
               >
@@ -1484,7 +1571,7 @@ export function ProductionPanel({
                   style={{
                     background: "transparent",
                     border: "none",
-                    color: "#fca5a5",
+                    color: "#dc2626",
                     fontSize: "14px",
                     cursor: "pointer",
                     padding: "0 4px",
@@ -1500,8 +1587,8 @@ export function ProductionPanel({
             {videoScenes.length > 0 && (
               <div
                 style={{
-                  background: "rgba(15, 23, 42, 0.6)",
-                  border: "1px solid rgba(255, 255, 255, 0.08)",
+                  background: "#f8fafc",
+                  border: "1px solid #e2e8f0",
                   borderRadius: "10px",
                   padding: "0.85rem",
                   display: "flex",
@@ -1510,10 +1597,10 @@ export function ProductionPanel({
                 }}
               >
                 {/* 퀵 컨트롤 헤더 & 토글 버튼 */}
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.6rem", borderBottom: "1px solid rgba(255, 255, 255, 0.08)", paddingBottom: "0.6rem" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.6rem", borderBottom: "1px solid #e2e8f0", paddingBottom: "0.6rem" }}>
                   <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
                     <span style={{ fontSize: "16px" }}>🎛️</span>
-                    <strong style={{ color: "#38bdf8", fontSize: "13px" }}>
+                    <strong style={{ color: "#0284c7", fontSize: "13px" }}>
                       씬별 비디오 생성 퀵 설정 (총 {videoScenes.length}개 씬)
                     </strong>
                   </div>
@@ -1529,16 +1616,16 @@ export function ProductionPanel({
                         borderRadius: "5px",
                         cursor: (isBusy || isCurrentFlowVideo) ? "not-allowed" : "pointer",
                         background: isCurrentFlowVideo
-                          ? "rgba(255, 255, 255, 0.02)"
+                          ? "#e2e8f0"
                           : allMatchPrevOn
                           ? "rgba(56, 189, 248, 0.25)"
-                          : "rgba(255, 255, 255, 0.05)",
+                          : "#e2e8f0",
                         border: isCurrentFlowVideo
-                          ? "1px dashed rgba(255, 255, 255, 0.15)"
+                          ? "1px dashed #e2e8f0"
                           : allMatchPrevOn
                           ? "1.5px solid #38bdf8"
-                          : "1px solid rgba(255, 255, 255, 0.2)",
-                        color: isCurrentFlowVideo ? "#64748b" : (allMatchPrevOn ? "#38bdf8" : "#94a3b8"),
+                          : "1px solid #e2e8f0",
+                        color: isCurrentFlowVideo ? "#64748b" : (allMatchPrevOn ? "#0284c7" : "#64748b"),
                         fontWeight: "bold",
                         opacity: isCurrentFlowVideo ? 0.65 : 1,
                         transition: "all 0.15s ease"
@@ -1563,9 +1650,9 @@ export function ProductionPanel({
                         padding: "4px 9px",
                         borderRadius: "5px",
                         cursor: isBusy ? "not-allowed" : "pointer",
-                        background: allMultiShotsOn ? "rgba(244, 63, 94, 0.25)" : "rgba(255, 255, 255, 0.05)",
-                        border: allMultiShotsOn ? "1.5px solid #f43f5e" : "1px solid rgba(255, 255, 255, 0.2)",
-                        color: allMultiShotsOn ? "#fb7185" : "#94a3b8",
+                        background: allMultiShotsOn ? "rgba(244, 63, 94, 0.25)" : "#e2e8f0",
+                        border: allMultiShotsOn ? "1.5px solid #f43f5e" : "1px solid #e2e8f0",
+                        color: allMultiShotsOn ? "#e11d48" : "#64748b",
                         fontWeight: "bold",
                         transition: "all 0.15s ease"
                       }}
@@ -1584,8 +1671,9 @@ export function ProductionPanel({
                     gap: "0.5rem"
                   }}
                 >
-                  {videoScenes.map((sc) => {
+                  {videoScenes.map((sc, scIndex) => {
                     const scId = sc.scene_id;
+                    const chipHue = Math.round((scIndex * 360) / Math.max(videoScenes.length, 1));
                     const isMatched = isCurrentFlowVideo ? false : (scId > 1 ? (matchPrevMap[scId] !== false) : false);
                     const isMulti = multiShotsMap[scId] ?? false;
 
@@ -1593,8 +1681,8 @@ export function ProductionPanel({
                       <div
                         key={scId}
                         style={{
-                          background: "rgba(255, 255, 255, 0.04)",
-                          border: "1px solid rgba(255, 255, 255, 0.09)",
+                          background: `hsl(${chipHue} 85% 95%)`,
+                          border: `1px solid hsl(${chipHue} 55% 78%)`,
                           borderRadius: "6px",
                           padding: "0.4rem 0.65rem",
                           display: "flex",
@@ -1604,13 +1692,13 @@ export function ProductionPanel({
                         }}
                       >
                         <div style={{ display: "flex", alignItems: "center", gap: "6px", minWidth: 0 }}>
-                          <span style={{ fontSize: "11px", fontWeight: "bold", color: "#38bdf8", whiteSpace: "nowrap" }}>
+                          <span style={{ fontSize: "11px", fontWeight: "bold", color: "#0284c7", whiteSpace: "nowrap" }}>
                             #{scId}
                           </span>
                           <span
                             style={{
                               fontSize: "11px",
-                              color: "#cbd5e1",
+                              color: "#475569",
                               whiteSpace: "nowrap",
                               overflow: "hidden",
                               textOverflow: "ellipsis",
@@ -1637,16 +1725,16 @@ export function ProductionPanel({
                                 borderRadius: "4px",
                                 cursor: (isBusy || isCurrentFlowVideo) ? "not-allowed" : "pointer",
                                 background: isCurrentFlowVideo
-                                  ? "rgba(255, 255, 255, 0.02)"
+                                  ? "#e2e8f0"
                                   : isMatched
                                   ? "rgba(56, 189, 248, 0.2)"
-                                  : "rgba(255, 255, 255, 0.05)",
+                                  : "#e2e8f0",
                                 border: isCurrentFlowVideo
-                                  ? "1px dashed rgba(255, 255, 255, 0.15)"
+                                  ? "1px dashed #e2e8f0"
                                   : isMatched
                                   ? "1px solid #38bdf8"
-                                  : "1px dashed rgba(255, 255, 255, 0.25)",
-                                color: isCurrentFlowVideo ? "#64748b" : (isMatched ? "#38bdf8" : "#94a3b8"),
+                                  : "1px dashed #e2e8f0",
+                                color: isCurrentFlowVideo ? "#64748b" : (isMatched ? "#0284c7" : "#64748b"),
                                 fontWeight: isMatched ? "bold" : "normal",
                                 opacity: isCurrentFlowVideo ? 0.5 : 1,
                                 transition: "all 0.15s ease"
@@ -1670,9 +1758,9 @@ export function ProductionPanel({
                               padding: "2px 6px",
                               borderRadius: "4px",
                               cursor: isBusy ? "not-allowed" : "pointer",
-                              background: isMulti ? "rgba(244, 63, 94, 0.2)" : "rgba(255, 255, 255, 0.05)",
-                              border: isMulti ? "1px solid #f43f5e" : "1px dashed rgba(255, 255, 255, 0.25)",
-                              color: isMulti ? "#fb7185" : "#94a3b8",
+                              background: isMulti ? "rgba(244, 63, 94, 0.2)" : "#e2e8f0",
+                              border: isMulti ? "1px solid #f43f5e" : "1px dashed #e2e8f0",
+                              color: isMulti ? "#e11d48" : "#64748b",
                               fontWeight: isMulti ? "bold" : "normal",
                               transition: "all 0.15s ease"
                             }}
@@ -1687,1113 +1775,1033 @@ export function ProductionPanel({
                 </div>
               </div>
             )}
-          </div>
 
-          {/* 컨셉 키트 요약 카드 */}
-          {conceptKit && (
-            <div style={{ background: "#f8fafc", border: "1px solid #cbd5e1", borderRadius: "8px", padding: "1rem" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.5rem" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                  <strong style={{ color: "#0284c7" }}>🎨 Visual Concept Kit ({currentStyleObj.name})</strong>
-                  {currentStyleObj.best_for && (
-                    <span style={{ fontSize: "11px", background: "#e0f2fe", color: "#0369a1", padding: "2px 6px", borderRadius: "4px", fontWeight: "bold" }}>
-                      추천: {currentStyleObj.best_for.split(",")[0]}
-                    </span>
-                  )}
-                </div>
-                <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                  <button
-                    type="button"
-                    onClick={openStyleModal}
-                    style={{
-                      background: "rgba(2, 132, 199, 0.1)",
-                      border: "1px solid #0284c7",
-                      color: "#0284c7",
-                      borderRadius: "6px",
-                      padding: "3px 10px",
-                      fontSize: "12px",
-                      fontWeight: "bold",
-                      cursor: "pointer"
-                    }}
-                  >
-                    🎨 스타일 변경
-                  </button>
-                  <span className="count-pill">9:16 Portrait</span>
-                </div>
-              </div>
-              <p style={{ margin: "0.25rem 0", fontSize: "0.9rem", color: "#1e293b" }}>
-                <strong>스타일 가이드:</strong> {conceptKit.visual_style}
-              </p>
-              <p style={{ margin: "0.25rem 0", fontSize: "0.85rem", color: "#475569" }}>
-                <strong>조명 & 색감:</strong> {conceptKit.color_and_lighting}
-              </p>
-              <div style={{ marginTop: "0.5rem", display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
-                {conceptKit.core_objects.map((obj, i) => (
-                  <span key={i} style={{ fontSize: "11px", background: "#e2e8f0", color: "#334155", padding: "2px 8px", borderRadius: "4px", border: "1px solid #cbd5e1" }}>
-                    {currentStyleObj.icon || "🏺"} {obj}
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-
-
-
-          {/* 6개 비디오 씬 & 연속성 검사기 영역 */}
-          <div className="video-scenes-box">
-            {/* 🚨 로컬 TTS 연결 실패 / 에러 알림 배너 */}
-            {ttsError && (
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "flex-start",
-                  gap: "12px",
-                  background: "rgba(239, 68, 68, 0.12)",
-                  border: "2px solid #ef4444",
-                  borderRadius: "8px",
-                  padding: "1rem 1.25rem",
-                  marginBottom: "1rem",
-                  boxShadow: "0 0 15px rgba(239, 68, 68, 0.2)"
-                }}
-              >
-                <span style={{ fontSize: "28px", lineHeight: 1 }}>🚨</span>
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: "15px", fontWeight: "bold", color: "#dc2626" }}>
-                    로컬 TTS 서버 연결 실패!
-                  </div>
-                  <div style={{ fontSize: "13px", color: "#b91c1c", marginTop: "4px", lineHeight: "1.5" }}>
-                    {ttsError}
-                  </div>
-                  <div style={{ fontSize: "12px", color: "#7f1d1d", marginTop: "8px", background: "rgba(255, 255, 255, 0.8)", padding: "8px 12px", borderRadius: "6px", border: "1px solid #fca5a5" }}>
-                    💡 <strong>해결 방법:</strong> 로컬 터미널에서 Qwen3-TTS 서버를 먼저 실행하신 후 다시 [7. 음성 생성] 버튼을 눌러주세요.
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setTtsError(null)}
-                  style={{
-                    background: "transparent",
-                    border: "none",
-                    color: "#dc2626",
-                    fontSize: "18px",
-                    cursor: "pointer",
-                    fontWeight: "bold",
-                    padding: "0 4px"
-                  }}
-                  aria-label="닫기"
-                >
-                  ✕
-                </button>
-              </div>
-            )}
-
-            {/* ⏳ 실시간 작업 진행 알림 배너 */}
-            {busyAction === "tts" && (
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "12px",
-                  background: "rgba(56, 189, 248, 0.15)",
-                  border: "2px solid #0284c7",
-                  borderRadius: "8px",
-                  padding: "1rem 1.25rem",
-                  marginBottom: "1rem",
-                  boxShadow: "0 0 15px rgba(2, 132, 199, 0.25)"
-                }}
-              >
-                <span className="spinner-icon" style={{ fontSize: "28px" }}>⏳</span>
-                <div>
-                  <div style={{ fontSize: "15px", fontWeight: "bold", color: "#0369a1" }}>
-                    7단계 1.2배속 음성 생성 & 씬 분할 진행 중... (Qwen3-TTS)
-                  </div>
-                  <div style={{ fontSize: "12px", color: "#075985", marginTop: "3px" }}>
-                    로컬 Qwen3-TTS 서버로 고품질 성우 나레이션을 생성하고, Whisper STT로 문장별 타임스탬프를 자동 분할하고 있습니다 (약 10~25초 소요). 잠시만 기다려주세요!
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {busyAction === "video" && busySceneId && (
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "12px",
-                  background: "rgba(168, 85, 247, 0.15)",
-                  border: "2px solid #a855f7",
-                  borderRadius: "8px",
-                  padding: "1rem 1.25rem",
-                  marginBottom: "1rem",
-                  boxShadow: "0 0 15px rgba(168, 85, 247, 0.3)"
-                }}
-              >
-                <span className="spinner-icon" style={{ fontSize: "28px" }}>⏳</span>
-                <div>
-                  <div style={{ fontSize: "15px", fontWeight: "bold", color: "#9333ea" }}>
-                    Scene {busySceneId} AI 비디오 렌더링 진행 중... ({currentVideoModel.name})
-                  </div>
-                  <div style={{ fontSize: "12px", color: "#6b21a8", marginTop: "3px" }}>
-                    Higgsfield를 통해 고화질 비디오를 생성하고 있습니다 (약 30초~1분 30초 소요). 완료되면 비디오가 자동으로 화면에 표시됩니다!
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {busyAction === "image" && busySceneId && (
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "12px",
-                  background: "rgba(56, 189, 248, 0.15)",
-                  border: "2px solid #0284c7",
-                  borderRadius: "8px",
-                  padding: "1rem 1.25rem",
-                  marginBottom: "1rem",
-                  boxShadow: "0 0 15px rgba(2, 132, 199, 0.25)"
-                }}
-              >
-                <span className="spinner-icon" style={{ fontSize: "28px" }}>⏳</span>
-                <div>
-                  <div style={{ fontSize: "15px", fontWeight: "bold", color: "#0369a1" }}>
-                    Scene {busySceneId} AI 이미지 생성 진행 중... ({currentImageModel.name})
-                  </div>
-                  <div style={{ fontSize: "12px", color: "#075985", marginTop: "3px" }}>
-                    대본에 맞춘 클레이메이션 프롬프트로 이미지를 렌더링하고 있습니다. 잠시만 기다려주세요!
-                  </div>
-                </div>
-              </div>
-            )}
-
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.75rem" }}>
-              <div>
-                <strong>🎬 쇼츠 비디오 씬 & 원테이크 연속성 인스펙터 (video_scenes.json)</strong>
-                <p className="muted" style={{ margin: "0.2rem 0 0" }}>
-                  이전 씬의 마지막 프레임이 다음 씬의 첫 번째 시작 이미지로 자연스럽게 연결되는지 직접 눈으로 검사할 수 있습니다.
-                </p>
-              </div>
-              <span className="count-pill">총 {videoScenes.length}개 비디오 씬</span>
-            </div>
-
-            {/* 💡 시작 가이드 안내 배너 (씬이 설계된 후 표시) */}
-            {videoScenes.length > 0 && (
-              <div
-                style={{
-                  background: "#f0f9ff",
-                  border: "1.5px solid #38bdf8",
-                  borderRadius: "8px",
-                  padding: "0.9rem 1.1rem",
-                  marginBottom: "1rem",
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "0.45rem",
-                  boxShadow: "0 1px 3px rgba(0,0,0,0.05)"
-                }}
-              >
-                <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                  <span style={{ fontSize: "18px" }}>🚀</span>
-                  <strong style={{ color: "#0369a1", fontSize: "1rem" }}>이미지 & 비디오 제작 시작 가이드</strong>
-                </div>
-                <div style={{ fontSize: "0.88rem", color: "#1e293b", lineHeight: "1.6" }}>
-                  <p style={{ margin: "0 0 0.35rem 0" }}>
-                    대본을 바탕으로 <strong>총 {videoScenes.length}개 씬의 이미지 & 비디오 프롬프트가 이미 100% 설계 완료</strong>되어 있습니다.
-                  </p>
-                  <div style={{ display: "flex", flexDirection: "column", gap: "0.25rem", background: "white", padding: "0.6rem 0.8rem", borderRadius: "6px", border: "1px solid #e0f2fe" }}>
-                    <div>
-                      <strong style={{ color: "#0284c7" }}>• [순차 진행 권장]:</strong> 아래 <strong>Scene 1</strong>의 <strong>[🖼️ 이미지 생성 ({currentImageModel.name})]</strong>을 먼저 눌러 시작 이미지를 뽑으세요. 이미지가 마음에 들면 활성화되는 <strong>[🎬 비디오 생성 ({currentVideoModel.name})]</strong>을 눌러 영상 클립을 완성합니다.
-                    </div>
-                    <div>
-                      <strong style={{ color: "#7c3aed" }}>• [일괄 진행]:</strong> 상단 큰 버튼 <strong>[🖼️ 전체 씬 AI 이미지 일괄 생성]</strong>을 누르면 {videoScenes.length}개 씬의 시작 이미지가 한 번에 일괄 생성됩니다.
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {videoScenes.length === 0 ? (
-              <div
-                style={{
-                  background: "rgba(15, 23, 42, 0.6)",
-                  border: "1.5px solid rgba(56, 189, 248, 0.3)",
-                  borderRadius: "12px",
-                  padding: "1.5rem",
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "1.2rem"
-                }}
-              >
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "0.5rem" }}>
-                  <div>
-                    <h4 style={{ margin: "0 0 4px", fontSize: "16px", color: "#f8fafc", display: "flex", alignItems: "center", gap: "8px" }}>
-                      <span>🎨</span> 제작할 쇼츠의 비주얼 스타일을 선택해주세요 (10종)
-                    </h4>
-                    <p style={{ margin: 0, fontSize: "13px", color: "#94a3b8" }}>
-                      스타일을 선택하면 해당 장르에 특화된 프롬프트 엔지니어링 시스템이 적용되어 일관성 높은 씬과 프롬프트가 자동 설계됩니다.
-                    </p>
-                  </div>
-                  <span style={{ fontSize: "11px", background: "rgba(56, 189, 248, 0.15)", color: "#38bdf8", padding: "3px 8px", borderRadius: "4px", border: "1px solid rgba(56, 189, 248, 0.3)" }}>
-                    현재 선택: {currentStyleObj.name}
-                  </span>
-                </div>
-
-                {/* 10개 스타일 카드 그리드 */}
+            {/* 6개 비디오 씬 & 연속성 검사기 영역 */}
+            <div className="video-scenes-box">
+              {/* 🚨 로컬 TTS 연결 실패 / 에러 알림 배너 */}
+              {ttsError && (
                 <div
                   style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))",
-                    gap: "10px"
+                    display: "flex",
+                    alignItems: "flex-start",
+                    gap: "12px",
+                    background: "rgba(239, 68, 68, 0.12)",
+                    border: "2px solid #ef4444",
+                    borderRadius: "8px",
+                    padding: "1rem 1.25rem",
+                    marginBottom: "1rem",
+                    boxShadow: "0 0 15px rgba(239, 68, 68, 0.2)"
                   }}
                 >
-                  {effectiveVisualStyles.map((st) => {
-                    const isSelected = selectedStyleId === st.id;
-                    return (
-                      <div
-                        key={st.id}
-                        onClick={() => setSelectedStyleId(st.id)}
-                        style={{
-                          background: isSelected ? "rgba(56, 189, 248, 0.15)" : "rgba(30, 41, 59, 0.5)",
-                          border: isSelected ? "2px solid #38bdf8" : "1px solid rgba(255, 255, 255, 0.1)",
-                          borderRadius: "10px",
-                          padding: "12px 14px",
-                          cursor: "pointer",
-                          display: "flex",
-                          flexDirection: "column",
-                          gap: "6px",
-                          transition: "all 0.15s ease",
-                          boxShadow: isSelected ? "0 0 12px rgba(56, 189, 248, 0.25)" : "none"
-                        }}
-                      >
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                            <span style={{ fontSize: "18px" }}>{st.icon || "🎨"}</span>
-                            <strong style={{ fontSize: "13px", color: isSelected ? "#38bdf8" : "#f1f5f9" }}>
-                              {st.number}. {st.name}
-                            </strong>
-                          </div>
-                          {isSelected && (
-                            <span style={{ fontSize: "10px", background: "#0284c7", color: "#fff", padding: "1px 6px", borderRadius: "3px", fontWeight: "bold" }}>
-                              선택됨
-                            </span>
-                          )}
-                        </div>
-                        <p style={{ margin: 0, fontSize: "12px", color: "#cbd5e1", lineHeight: 1.4 }}>
-                          {st.feature}
-                        </p>
-                        <div style={{ marginTop: "4px", fontSize: "11px", color: "#94a3b8" }}>
-                          <span style={{ color: "#38bdf8", fontWeight: "bold" }}>어울리는 콘텐츠:</span> {st.best_for}
-                        </div>
-                      </div>
-                    );
-                  })}
+                  <span style={{ fontSize: "28px", lineHeight: 1 }}>🚨</span>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontSize: "15px", fontWeight: "bold", color: "#dc2626" }}>
+                      로컬 TTS 서버 연결 실패!
+                    </div>
+                    <div style={{ fontSize: "13px", color: "#b91c1c", marginTop: "4px", lineHeight: "1.5" }}>
+                      {ttsError}
+                    </div>
+                    <div style={{ fontSize: "12px", color: "#7f1d1d", marginTop: "8px", background: "rgba(255, 255, 255, 0.8)", padding: "8px 12px", borderRadius: "6px", border: "1px solid #fca5a5" }}>
+                      💡 <strong>해결 방법:</strong> 로컬 터미널에서 Qwen3-TTS 서버를 먼저 실행하신 후 다시 [7. 음성 생성] 버튼을 눌러주세요.
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setTtsError(null)}
+                    style={{
+                      background: "transparent",
+                      border: "none",
+                      color: "#dc2626",
+                      fontSize: "18px",
+                      cursor: "pointer",
+                      fontWeight: "bold",
+                      padding: "0 4px"
+                    }}
+                    aria-label="닫기"
+                  >
+                    ✕
+                  </button>
                 </div>
+              )}
 
-                {/* 액션 버튼 */}
-                <div style={{ display: "flex", justifyContent: "center", marginTop: "0.5rem" }}>
-                  {hasAudio ? (
-                    <button
-                      type="button"
-                      className="primary-button"
-                      disabled={isBusy}
-                      onClick={() => onGenerateConcepts?.(selectedStyleId)}
-                      style={{
-                        padding: "12px 28px",
-                        fontSize: "14px",
-                        fontWeight: "bold",
-                        background: "linear-gradient(135deg, #0284c7 0%, #2563eb 100%)",
-                        boxShadow: "0 4px 14px rgba(37, 99, 235, 0.4)",
-                        borderRadius: "8px",
-                        cursor: isBusy ? "not-allowed" : "pointer"
-                      }}
-                    >
-                      {isBusy ? "비디오 씬 설계 중..." : `✨ '${currentStyleObj.name}' 스타일로 6개 비디오 씬 자동 설계하기`}
-                    </button>
-                  ) : (
-                    <p style={{ color: "#94a3b8", fontSize: "13px", margin: 0 }}>
-                      ⚠️ 씬 설계를 시작하려면 먼저 상단의 <strong>[7. 🎙️ 1.2배속 음성 생성]</strong> 버튼을 눌러 음성을 생성해주세요.
-                    </p>
-                  )}
+              {/* ⏳ 실시간 작업 진행 알림 배너 */}
+              {busyAction === "tts" && (
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "12px",
+                    background: "rgba(56, 189, 248, 0.15)",
+                    border: "2px solid #0284c7",
+                    borderRadius: "8px",
+                    padding: "1rem 1.25rem",
+                    marginBottom: "1rem",
+                    boxShadow: "0 0 15px rgba(2, 132, 199, 0.25)"
+                  }}
+                >
+                  <span className="spinner-icon" style={{ fontSize: "28px" }}>⏳</span>
+                  <div>
+                    <div style={{ fontSize: "15px", fontWeight: "bold", color: "#0369a1" }}>
+                      7단계 1.2배속 음성 생성 & 씬 분할 진행 중... (Qwen3-TTS)
+                    </div>
+                    <div style={{ fontSize: "12px", color: "#075985", marginTop: "3px" }}>
+                      로컬 Qwen3-TTS 서버로 고품질 성우 나레이션을 생성하고, Whisper STT로 문장별 타임스탬프를 자동 분할하고 있습니다 (약 10~25초 소요). 잠시만 기다려주세요!
+                    </div>
+                  </div>
                 </div>
+              )}
+
+              {busyAction === "video" && busySceneId && (
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "12px",
+                    background: "rgba(168, 85, 247, 0.15)",
+                    border: "2px solid #a855f7",
+                    borderRadius: "8px",
+                    padding: "1rem 1.25rem",
+                    marginBottom: "1rem",
+                    boxShadow: "0 0 15px rgba(168, 85, 247, 0.3)"
+                  }}
+                >
+                  <span className="spinner-icon" style={{ fontSize: "28px" }}>⏳</span>
+                  <div>
+                    <div style={{ fontSize: "15px", fontWeight: "bold", color: "#9333ea" }}>
+                      Scene {busySceneId} AI 비디오 렌더링 진행 중... ({currentVideoModel.name})
+                    </div>
+                    <div style={{ fontSize: "12px", color: "#6b21a8", marginTop: "3px" }}>
+                      Higgsfield를 통해 고화질 비디오를 생성하고 있습니다 (약 30초~1분 30초 소요). 완료되면 비디오가 자동으로 화면에 표시됩니다!
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {busyAction === "image" && busySceneId && (
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "12px",
+                    background: "rgba(56, 189, 248, 0.15)",
+                    border: "2px solid #0284c7",
+                    borderRadius: "8px",
+                    padding: "1rem 1.25rem",
+                    marginBottom: "1rem",
+                    boxShadow: "0 0 15px rgba(2, 132, 199, 0.25)"
+                  }}
+                >
+                  <span className="spinner-icon" style={{ fontSize: "28px" }}>⏳</span>
+                  <div>
+                    <div style={{ fontSize: "15px", fontWeight: "bold", color: "#0369a1" }}>
+                      Scene {busySceneId} AI 이미지 생성 진행 중... ({currentImageModel.name})
+                    </div>
+                    <div style={{ fontSize: "12px", color: "#075985", marginTop: "3px" }}>
+                      대본에 맞춘 클레이메이션 프롬프트로 이미지를 렌더링하고 있습니다. 잠시만 기다려주세요!
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.75rem" }}>
+                <div>
+                  <strong>🎬 쇼츠 비디오 씬 & 원테이크 연속성 인스펙터 (video_scenes.json)</strong>
+                  <p className="muted" style={{ margin: "0.2rem 0 0" }}>
+                    이전 씬의 마지막 프레임이 다음 씬의 첫 번째 시작 이미지로 자연스럽게 연결되는지 직접 눈으로 검사할 수 있습니다.
+                  </p>
+                </div>
+                <span className="count-pill">총 {videoScenes.length}개 비디오 씬</span>
               </div>
-            ) : (
-              <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
-                {videoScenes.map((scene) => {
-                  const hasStartImage = Boolean(scene.start_image_url);
-                  const hasVideo = Boolean(scene.generated_video_url);
-                  const hasFinalFrame = Boolean(scene.final_frame_url && hasVideo);
-                  const isLastScene = scene.scene_id === videoScenes.length;
-                  const isMatched = isCurrentFlowVideo ? false : (scene.scene_id > 1 ? (matchPrevMap[scene.scene_id] !== false) : false);
-                  const isMultiShot = multiShotsMap[scene.scene_id] ?? false;
 
-                  const isThisImageBusy = Boolean(busyImageScenes[scene.scene_id]) || (busyAction === "image" && busySceneId === scene.scene_id) || busyAction === "all_images";
-                  const isThisVideoBusy = Boolean(busyVideoScenes[scene.scene_id]) || (busyAction === "video" && busySceneId === scene.scene_id) || busyAction === "all_videos";
 
-                  return (
-                    <article
-                      key={scene.scene_id}
-                      className={isThisImageBusy || isThisVideoBusy ? "busy-pulse-card" : ""}
-                      style={{
-                        background: "rgba(255, 255, 255, 0.03)",
-                        border: isThisImageBusy || isThisVideoBusy ? "1.5px solid #38bdf8" : "1px solid rgba(255, 255, 255, 0.12)",
-                        borderRadius: "10px",
-                        padding: "1.2rem",
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: "1rem"
-                      }}
-                    >
-                      {/* 씬 헤더 & 액션 버튼들 */}
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                          <span style={{ background: "#2563eb", color: "#fff", padding: "3px 9px", borderRadius: "5px", fontWeight: "bold", fontSize: "13px" }}>
-                            SCENE {scene.scene_id}
-                          </span>
-                          <strong>{scene.start.toFixed(1)}s ~ {scene.end.toFixed(1)}s</strong>
-                          <span className="muted" style={{ fontSize: "12px" }}>({scene.target_duration.toFixed(1)}초 / {scene.duration_frames}프레임)</span>
+              {videoScenes.length === 0 ? (
+                <div
+                  style={{
+                    background: "rgba(15, 23, 42, 0.6)",
+                    border: "1.5px solid rgba(56, 189, 248, 0.3)",
+                    borderRadius: "12px",
+                    padding: "1.5rem",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "1.2rem"
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "0.5rem" }}>
+                    <div>
+                      <h4 style={{ margin: "0 0 4px", fontSize: "16px", color: "#f8fafc", display: "flex", alignItems: "center", gap: "8px" }}>
+                        <span>🎨</span> 제작할 쇼츠의 비주얼 스타일을 선택해주세요 (10종)
+                      </h4>
+                      <p style={{ margin: 0, fontSize: "13px", color: "#94a3b8" }}>
+                        스타일을 선택하면 해당 장르에 특화된 프롬프트 엔지니어링 시스템이 적용되어 일관성 높은 씬과 프롬프트가 자동 설계됩니다.
+                      </p>
+                    </div>
+                    <span style={{ fontSize: "11px", background: "rgba(56, 189, 248, 0.15)", color: "#38bdf8", padding: "3px 8px", borderRadius: "4px", border: "1px solid rgba(56, 189, 248, 0.3)" }}>
+                      현재 선택: {currentStyleObj.name}
+                    </span>
+                  </div>
 
-                          {isThisImageBusy && (
-                            <span style={{ background: "#0284c7", color: "#fff", padding: "2px 8px", borderRadius: "4px", fontSize: "11px", display: "inline-flex", alignItems: "center", gap: "4px", fontWeight: "600" }}>
-                              <span className="spinner-icon">⏳</span> AI 이미지 생성 진행 중...
-                            </span>
-                          )}
-                          {isThisVideoBusy && (
-                            <span style={{ background: "#7c3aed", color: "#fff", padding: "2px 8px", borderRadius: "4px", fontSize: "11px", display: "inline-flex", alignItems: "center", gap: "4px", fontWeight: "600" }}>
-                              <span className="spinner-icon">⏳</span> AI 비디오 렌더링 진행 중...
-                            </span>
-                          )}
-                        </div>
-
-                        {/* 작업 버튼 모음 */}
-                        <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", alignItems: "center" }}>
-                          {scene.scene_id > 1 && (
-                            <label
-                              style={{
-                                fontSize: "12px",
-                                color: isCurrentFlowVideo ? "#64748b" : (isMatched ? "#38bdf8" : "#94a3b8"),
-                                display: "inline-flex",
-                                alignItems: "center",
-                                gap: "6px",
-                                cursor: isCurrentFlowVideo ? "not-allowed" : "pointer",
-                                background: isCurrentFlowVideo
-                                  ? "rgba(255, 255, 255, 0.02)"
-                                  : isMatched
-                                  ? "rgba(56, 189, 248, 0.16)"
-                                  : "rgba(255, 255, 255, 0.06)",
-                                border: isCurrentFlowVideo
-                                  ? "1px dashed rgba(255, 255, 255, 0.12)"
-                                  : isMatched
-                                  ? "1.5px solid #38bdf8"
-                                  : "1px dashed rgba(255, 255, 255, 0.25)",
-                                padding: "5px 10px",
-                                borderRadius: "6px",
-                                fontWeight: (!isCurrentFlowVideo && isMatched) ? "bold" : "normal",
-                                userSelect: "none",
-                                opacity: isCurrentFlowVideo ? 0.6 : 1,
-                                transition: "all 0.15s ease"
-                              }}
-                              title={
-                                isCurrentFlowVideo
-                                  ? "Google Flow CLI 모델은 단일 이미지 모션 전용으로 앞 씬 매칭(원테이크)을 지원하지 않습니다."
-                                  : "체크: 이전 씬 마지막 프레임과 이번 씬 시작 이미지를 2장 매칭하여 원테이크로 연결합니다. 체크 해제: 이번 씬 단독 이미지로 생성합니다."
-                              }
-                            >
-                              <input
-                                type="checkbox"
-                                checked={isMatched}
-                                disabled={Boolean(isCurrentFlowVideo)}
-                                onChange={(e) => {
-                                  if (isCurrentFlowVideo) return;
-                                  setMatchPrevMap((prev) => ({ ...prev, [scene.scene_id]: e.target.checked }));
-                                }}
-                                style={{ cursor: isCurrentFlowVideo ? "not-allowed" : "pointer", accentColor: "#0284c7", width: "15px", height: "15px" }}
-                              />
-                              {isCurrentFlowVideo
-                                ? "🚫 앞 씬 매칭 (Flow CLI 미지원)"
-                                : isMatched
-                                ? "🔗 앞 씬 매칭 (ON)"
-                                : "🔗 앞 씬 매칭 (OFF)"}
-                            </label>
-                          )}
-
-                          <label
-                            style={{
-                              fontSize: "12px",
-                              color: isMultiShot ? "#f43f5e" : "#94a3b8",
-                              display: "inline-flex",
-                              alignItems: "center",
-                              gap: "6px",
-                              cursor: "pointer",
-                              background: isMultiShot ? "rgba(244, 63, 94, 0.18)" : "rgba(255, 255, 255, 0.06)",
-                              border: isMultiShot ? "1.5px solid #f43f5e" : "1px dashed rgba(255, 255, 255, 0.25)",
-                              padding: "5px 10px",
-                              borderRadius: "6px",
-                              fontWeight: isMultiShot ? "bold" : "normal",
-                              userSelect: "none",
-                              transition: "all 0.15s ease"
-                            }}
-                            title="체크: 카메라 앵글이 전환되는 멀티샷(다각도 연출)을 활성화합니다."
-                          >
-                            <input
-                              type="checkbox"
-                              checked={isMultiShot}
-                              onChange={(e) => setMultiShotsMap((prev) => ({ ...prev, [scene.scene_id]: e.target.checked }))}
-                              style={{ cursor: "pointer", accentColor: "#e11d48", width: "15px", height: "15px" }}
-                            />
-                            {isMultiShot ? "🎥 멀티샷 (ON)" : "🎥 멀티샷 (OFF)"}
-                          </label>
-
-                          {onGenerateSceneImage && (
-                            <button
-                              className="secondary-button"
-                              disabled={isBusy || isThisImageBusy}
-                              onClick={() => handleSceneImageClick(scene.scene_id)}
-                              type="button"
-                              style={{ padding: "4px 10px", fontSize: "12px" }}
-                              title={`${currentImageModel.name} 모델로 ${isMatched ? "클라이맥스 목적지 이미지" : "시작 이미지"}를 생성합니다`}
-                            >
-                              {isThisImageBusy ? (
-                                <span style={{ display: "inline-flex", alignItems: "center", gap: "4px", color: "#0284c7", fontWeight: "bold" }}>
-                                  <span className="spinner-icon">⏳</span> 이미지 생성 중...
-                                </span>
-                              ) : isMatched ? (
-                                `🏁 클라이맥스 이미지 생성 (${currentImageModel.name})`
-                              ) : (
-                                `🖼️ 시작 이미지 생성 (${currentImageModel.name})`
-                              )}
-                            </button>
-                          )}
-
-                          {onGenerateSceneVideo && (
-                            (() => {
-                              // 앞 씬 매칭 ON인 경우: 앞 씬의 비디오가 완료되었는지 확인 (앞 씬이 비디오 생성 중이거나 결과가 없으면 대기 필요)
-                              const isMatchedNeedWait = scene.scene_id > 1 && isMatched && (
-                                !Boolean(videoScenes.find((s) => s.scene_id === scene.scene_id - 1)?.final_frame_url || videoScenes.find((s) => s.scene_id === scene.scene_id - 1)?.generated_video_url)
-                                || Boolean(busyVideoScenes[scene.scene_id - 1])
-                              );
-
-                              return (
-                                <button
-                                  className="primary-button"
-                                  disabled={isBusy || !hasStartImage || isThisImageBusy || isThisVideoBusy || isMatchedNeedWait}
-                                  onClick={() => handleSceneVideoClick(scene.scene_id, Math.max(4, Math.round(scene.target_duration)), isMultiShot, isMatched)}
-                                  type="button"
-                                  style={{
-                                    padding: "4px 10px",
-                                    fontSize: "12px",
-                                    ...(isThisVideoBusy
-                                      ? { background: "#9333ea", color: "#ffffff", border: "1.5px solid #d8b4fe", cursor: "wait", opacity: 1 }
-                                      : !hasStartImage || isMatchedNeedWait
-                                      ? { opacity: 0.6 }
-                                      : {})
-                                  }}
-                                  title={
-                                    !hasStartImage
-                                      ? "⚠️ 시작 이미지가 아직 없습니다. 먼저 왼쪽의 [이미지 생성] 버튼을 눌러주세요."
-                                      : isThisVideoBusy
-                                      ? "비디오 생성이 진행 중입니다..."
-                                      : isMatchedNeedWait
-                                      ? `⚠️ Scene ${scene.scene_id - 1}의 비디오가 완료되어야 [앞 씬 매칭] 생성을 시작할 수 있습니다 (단독 생성을 원하시면 [앞 씬 매칭]을 OFF로 꺼주세요).`
-                                      : `${currentVideoModel.name} 모델로 비디오를 생성합니다 (목표: ${scene.target_duration.toFixed(1)}초)`
-                                  }
-                                >
-                                  {isThisVideoBusy ? (
-                                    <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", color: "#ffffff", fontWeight: "bold" }}>
-                                      <span className="spinner-icon">⏳</span> 🎬 비디오 생성 중...
-                                    </span>
-                                  ) : !hasStartImage ? (
-                                    `🎬 비디오 생성 (⚠️ 시작 이미지 필요)`
-                                  ) : isMatchedNeedWait ? (
-                                    `🎬 비디오 생성 (⏳ Scene ${scene.scene_id - 1} 완료 대기)`
-                                  ) : hasVideo ? (
-                                    `🔄 비디오 다시 생성 (${scene.scene_id > 1 && isMatched ? "도킹 매칭" : "단독 모션"}${isMultiShot ? " + 멀티샷" : ""})`
-                                  ) : (
-                                    `🎬 비디오 생성 (${scene.scene_id > 1 && isMatched ? "도킹 매칭" : "단독 모션"}${isMultiShot ? " + 멀티샷" : ""})`
-                                  )}
-                                </button>
-                              );
-                            })()
-                          )}
-
-                          {onPassContinuity && hasFinalFrame && !isLastScene && (
-                            <button
-                              className="secondary-button"
-                              disabled={isBusy}
-                              onClick={() => onPassContinuity(scene.scene_id)}
-                              type="button"
-                              style={{ padding: "4px 10px", fontSize: "12px", borderColor: "#38bdf8", color: "#38bdf8" }}
-                              title="이 씬의 마지막 비디오 프레임을 다음 씬의 시작 이미지로 복사합니다"
-                            >
-                              ➡️ 다음 씬(Scene {scene.scene_id + 1})으로 프레임 인계
-                            </button>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* 나레이션 */}
-                      <div style={{ background: "#f8fafc", border: "1px solid #cbd5e1", padding: "0.6rem 0.8rem", borderRadius: "6px", fontSize: "0.92rem", color: "#0f172a" }}>
-                        🎙️ <strong>나레이션:</strong> <em>"{scene.narration}"</em>
-                      </div>
-
-                      {/* 💡 AI 생성 프롬프트 박스 (이미지 프롬프트 & 비디오 모션 프롬프트) */}
-                      {editingPromptSceneId === scene.scene_id ? (
+                  {/* 10개 스타일 카드 그리드 */}
+                  <div
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))",
+                      gap: "10px"
+                    }}
+                  >
+                    {effectiveVisualStyles.map((st) => {
+                      const isSelected = selectedStyleId === st.id;
+                      return (
                         <div
+                          key={st.id}
+                          onClick={() => setSelectedStyleId(st.id)}
                           style={{
-                            background: "#0f172a",
-                            border: "1.5px solid #38bdf8",
-                            borderRadius: "8px",
-                            padding: "0.85rem 1rem",
+                            background: isSelected ? "rgba(56, 189, 248, 0.15)" : "rgba(30, 41, 59, 0.5)",
+                            border: isSelected ? "2px solid #38bdf8" : "1px solid rgba(255, 255, 255, 0.1)",
+                            borderRadius: "10px",
+                            padding: "12px 14px",
+                            cursor: "pointer",
                             display: "flex",
                             flexDirection: "column",
-                            gap: "0.6rem",
-                            fontSize: "12px",
-                            boxShadow: "0 0 15px rgba(56, 189, 248, 0.2)"
+                            gap: "6px",
+                            transition: "all 0.15s ease",
+                            boxShadow: isSelected ? "0 0 12px rgba(56, 189, 248, 0.25)" : "none"
                           }}
                         >
                           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                            <span style={{ color: "#38bdf8", fontWeight: "bold" }}>
-                              ✏️ Scene {scene.scene_id} 프롬프트 직접 편집
-                            </span>
-                            <span style={{ fontSize: "11px", color: "#94a3b8" }}>영문 단어를 자유롭게 수정하세요</span>
+                            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                              <span style={{ fontSize: "18px" }}>{st.icon || "🎨"}</span>
+                              <strong style={{ fontSize: "13px", color: isSelected ? "#38bdf8" : "#f1f5f9" }}>
+                                {st.number}. {st.name}
+                              </strong>
+                            </div>
+                            {isSelected && (
+                              <span style={{ fontSize: "10px", background: "#0284c7", color: "#fff", padding: "1px 6px", borderRadius: "3px", fontWeight: "bold" }}>
+                                선택됨
+                              </span>
+                            )}
                           </div>
-
-                          <div>
-                            <label style={{ color: "#38bdf8", fontWeight: "bold", fontSize: "11px", marginBottom: "4px", display: "block" }}>
-                              🖼️ 시작/클라이맥스 이미지 프롬프트:
-                            </label>
-                            <textarea
-                              rows={3}
-                              value={editImagePrompt}
-                              onChange={(e) => setEditImagePrompt(e.target.value)}
-                              disabled={isSavingPrompts}
-                              style={{
-                                width: "100%",
-                                background: "rgba(0,0,0,0.6)",
-                                border: "1px solid #38bdf8",
-                                borderRadius: "5px",
-                                color: "#f8fafc",
-                                fontSize: "12px",
-                                padding: "8px 10px",
-                                fontFamily: "monospace",
-                                resize: "vertical",
-                                boxSizing: "border-box"
-                              }}
-                            />
-                          </div>
-
-                          <div>
-                            <label style={{ color: "#c084fc", fontWeight: "bold", fontSize: "11px", marginBottom: "4px", display: "block" }}>
-                              🎬 비디오 모션 프롬프트:
-                            </label>
-                            <textarea
-                              rows={3}
-                              value={editVideoPrompt}
-                              onChange={(e) => setEditVideoPrompt(e.target.value)}
-                              disabled={isSavingPrompts}
-                              style={{
-                                width: "100%",
-                                background: "rgba(0,0,0,0.6)",
-                                border: "1px solid #c084fc",
-                                borderRadius: "5px",
-                                color: "#f8fafc",
-                                fontSize: "12px",
-                                padding: "8px 10px",
-                                fontFamily: "monospace",
-                                resize: "vertical",
-                                boxSizing: "border-box"
-                              }}
-                            />
-                          </div>
-
-                          <div style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end", marginTop: "4px" }}>
-                            <button
-                              type="button"
-                              className="primary-button"
-                              disabled={isSavingPrompts}
-                              onClick={() => handleSavePrompts(scene.scene_id)}
-                              style={{ fontSize: "11px", padding: "5px 12px", background: "#0284c7" }}
-                            >
-                              {isSavingPrompts ? "⏳ 저장 중..." : "💾 프롬프트 저장"}
-                            </button>
-                            <button
-                              type="button"
-                              className="secondary-button"
-                              disabled={isSavingPrompts}
-                              onClick={cancelEditingPrompts}
-                              style={{ fontSize: "11px", padding: "5px 10px" }}
-                            >
-                              취소
-                            </button>
+                          <p style={{ margin: 0, fontSize: "12px", color: "#cbd5e1", lineHeight: 1.4 }}>
+                            {st.feature}
+                          </p>
+                          <div style={{ marginTop: "4px", fontSize: "11px", color: "#94a3b8" }}>
+                            <span style={{ color: "#38bdf8", fontWeight: "bold" }}>어울리는 콘텐츠:</span> {st.best_for}
                           </div>
                         </div>
-                      ) : (
-                        <div
-                          style={{
-                            background: "#0f172a",
-                            border: "1px solid #334155",
-                            borderRadius: "8px",
-                            padding: "0.85rem 1rem",
-                            display: "flex",
-                            flexDirection: "column",
-                            gap: "0.6rem",
-                            fontSize: "12px",
-                            fontFamily: "monospace"
-                          }}
-                        >
-                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "6px" }}>
-                            <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
-                              <span style={{ color: "#38bdf8", fontWeight: "bold", display: "inline-flex", alignItems: "center", gap: "6px" }}>
-                                {isMatched ? "🏁 클라이맥스(종료) 이미지 프롬프트" : "🖼️ 시작 이미지 프롬프트"} ({currentImageModel.name}):
-                                {isMatched && (
-                                  <span style={{ fontSize: "10px", background: "rgba(56, 189, 248, 0.2)", color: "#38bdf8", padding: "1px 6px", borderRadius: "3px", fontWeight: "normal" }}>
-                                    도착점 앵커(End Frame) 매칭 ON
-                                  </span>
-                                )}
-                              </span>
+                      );
+                    })}
+                  </div>
 
-                              {/* 🎯 에셋 시트 선별 참조 주입 배지 */}
-                              {productionState?.asset_sheet?.has_sheet && useAssetSheet && (
-                                <div style={{ display: "inline-flex", alignItems: "center", gap: "4px", flexWrap: "wrap" }}>
-                                  {(scene.active_references && scene.active_references.length > 0) ? (
-                                    scene.active_references.map((refKey) => {
-                                      if (refKey === "character") {
-                                        return (
-                                          <span key="char" style={{ fontSize: "10px", background: "rgba(59, 130, 246, 0.25)", color: "#93c5fd", border: "1px solid rgba(59, 130, 246, 0.4)", padding: "1px 6px", borderRadius: "4px", fontWeight: "bold" }}>
-                                            🔗 🧍 {productionState?.asset_sheet?.character_name || "캐릭터"}
-                                          </span>
-                                        );
-                                      }
-                                      if (refKey === "prop_1") {
-                                        return (
-                                          <span key="p1" style={{ fontSize: "10px", background: "rgba(16, 185, 129, 0.25)", color: "#6ee7b7", border: "1px solid rgba(16, 185, 129, 0.4)", padding: "1px 6px", borderRadius: "4px", fontWeight: "bold" }}>
-                                            🔗 🧪 {productionState?.asset_sheet?.prop_1_name || "소품1"}
-                                          </span>
-                                        );
-                                      }
-                                      if (refKey === "prop_2") {
-                                        return (
-                                          <span key="p2" style={{ fontSize: "10px", background: "rgba(245, 158, 11, 0.25)", color: "#fcd34d", border: "1px solid rgba(245, 158, 11, 0.4)", padding: "1px 6px", borderRadius: "4px", fontWeight: "bold" }}>
-                                            🔗 📦 {productionState?.asset_sheet?.prop_2_name || "소품2"}
-                                          </span>
-                                        );
-                                      }
-                                      return null;
-                                    })
-                                  ) : (
-                                    <span style={{ fontSize: "10px", background: "rgba(148, 163, 184, 0.15)", color: "#94a3b8", padding: "1px 6px", borderRadius: "4px" }}>
-                                      사물/배경 단독 (캐릭터 미주입)
+                  {/* 액션 버튼 */}
+                  <div style={{ display: "flex", justifyContent: "center", marginTop: "0.5rem" }}>
+                    {hasAudio ? (
+                      <button
+                        type="button"
+                        className="primary-button"
+                        disabled={isBusy}
+                        onClick={() => onGenerateConcepts?.(selectedStyleId)}
+                        style={{
+                          padding: "12px 28px",
+                          fontSize: "14px",
+                          fontWeight: "bold",
+                          background: "linear-gradient(135deg, #0284c7 0%, #2563eb 100%)",
+                          boxShadow: "0 4px 14px rgba(37, 99, 235, 0.4)",
+                          borderRadius: "8px",
+                          cursor: isBusy ? "not-allowed" : "pointer"
+                        }}
+                      >
+                        {isBusy ? "비디오 씬 설계 중..." : `✨ '${currentStyleObj.name}' 스타일로 6개 비디오 씬 자동 설계하기`}
+                      </button>
+                    ) : (
+                      <p style={{ color: "#94a3b8", fontSize: "13px", margin: 0 }}>
+                        ⚠️ 씬 설계를 시작하려면 먼저 상단의 <strong>[7. 🎙️ 1.2배속 음성 생성]</strong> 버튼을 눌러 음성을 생성해주세요.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="scene-card-list">
+                  {videoScenes.map((scene) => {
+                    const hasStartImage = Boolean(scene.start_image_url);
+                    const hasVideo = Boolean(scene.generated_video_url);
+                    const hasFinalFrame = Boolean(scene.final_frame_url && hasVideo);
+                    const isLastScene = scene.scene_id === videoScenes.length;
+                    const isMatched = isCurrentFlowVideo ? false : (scene.scene_id > 1 ? (matchPrevMap[scene.scene_id] !== false) : false);
+                    const isMultiShot = multiShotsMap[scene.scene_id] ?? false;
+
+                    const isThisImageBusy = Boolean(busyImageScenes[scene.scene_id]) || (busyAction === "image" && busySceneId === scene.scene_id) || busyAction === "all_images";
+                    const isThisVideoBusy = Boolean(busyVideoScenes[scene.scene_id]) || (busyAction === "video" && busySceneId === scene.scene_id) || busyAction === "all_videos";
+
+                    return (
+                      <article
+                        key={scene.scene_id}
+                        className={isThisImageBusy || isThisVideoBusy ? "busy-pulse-card" : ""}
+                        style={{
+                          background: "#ffffff",
+                          border: isThisImageBusy || isThisVideoBusy ? "1.5px solid #38bdf8" : "1px solid #cbd5e1",
+                          borderRadius: "10px",
+                          padding: "1.2rem",
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: "1rem"
+                        }}
+                      >
+                        {/* 씬 헤더 & 액션 버튼들 */}
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                            <span style={{ background: "#2563eb", color: "#fff", padding: "3px 9px", borderRadius: "5px", fontWeight: "bold", fontSize: "13px" }}>
+                              SCENE {scene.scene_id}
+                            </span>
+                            <strong>{scene.start.toFixed(1)}s ~ {scene.end.toFixed(1)}s</strong>
+                            <span className="muted" style={{ fontSize: "12px" }}>({scene.target_duration.toFixed(1)}초 / {scene.duration_frames}프레임)</span>
+
+                            {isThisImageBusy && (
+                              <span style={{ background: "#0284c7", color: "#fff", padding: "2px 8px", borderRadius: "4px", fontSize: "11px", display: "inline-flex", alignItems: "center", gap: "4px", fontWeight: "600" }}>
+                                <span className="spinner-icon">⏳</span> AI 이미지 생성 진행 중...
+                              </span>
+                            )}
+                            {isThisVideoBusy && (
+                              <span style={{ background: "#7c3aed", color: "#fff", padding: "2px 8px", borderRadius: "4px", fontSize: "11px", display: "inline-flex", alignItems: "center", gap: "4px", fontWeight: "600" }}>
+                                <span className="spinner-icon">⏳</span> AI 비디오 렌더링 진행 중...
+                              </span>
+                            )}
+                          </div>
+
+                          {/* 작업 버튼 모음 */}
+                          <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", alignItems: "center" }}>
+                            {scene.scene_id > 1 && (
+                              <label
+                                style={{
+                                  fontSize: "12px",
+                                  color: isCurrentFlowVideo ? "#64748b" : (isMatched ? "#38bdf8" : "#94a3b8"),
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: "6px",
+                                  cursor: isCurrentFlowVideo ? "not-allowed" : "pointer",
+                                  background: isCurrentFlowVideo
+                                    ? "rgba(255, 255, 255, 0.02)"
+                                    : isMatched
+                                    ? "rgba(56, 189, 248, 0.16)"
+                                    : "rgba(255, 255, 255, 0.06)",
+                                  border: isCurrentFlowVideo
+                                    ? "1px dashed rgba(255, 255, 255, 0.12)"
+                                    : isMatched
+                                    ? "1.5px solid #38bdf8"
+                                    : "1px dashed rgba(255, 255, 255, 0.25)",
+                                  padding: "5px 10px",
+                                  borderRadius: "6px",
+                                  fontWeight: (!isCurrentFlowVideo && isMatched) ? "bold" : "normal",
+                                  userSelect: "none",
+                                  opacity: isCurrentFlowVideo ? 0.6 : 1,
+                                  transition: "all 0.15s ease"
+                                }}
+                                title={
+                                  isCurrentFlowVideo
+                                    ? "Google Flow CLI 모델은 단일 이미지 모션 전용으로 앞 씬 매칭(원테이크)을 지원하지 않습니다."
+                                    : "체크: 이전 씬 마지막 프레임과 이번 씬 시작 이미지를 2장 매칭하여 원테이크로 연결합니다. 체크 해제: 이번 씬 단독 이미지로 생성합니다."
+                                }
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={isMatched}
+                                  disabled={Boolean(isCurrentFlowVideo)}
+                                  onChange={(e) => {
+                                    if (isCurrentFlowVideo) return;
+                                    setMatchPrevMap((prev) => ({ ...prev, [scene.scene_id]: e.target.checked }));
+                                  }}
+                                  style={{ cursor: isCurrentFlowVideo ? "not-allowed" : "pointer", accentColor: "#0284c7", width: "15px", height: "15px" }}
+                                />
+                                {isCurrentFlowVideo
+                                  ? "🚫 앞 씬 매칭 (Flow CLI 미지원)"
+                                  : isMatched
+                                  ? "🔗 앞 씬 매칭 (ON)"
+                                  : "🔗 앞 씬 매칭 (OFF)"}
+                              </label>
+                            )}
+
+                            <label
+                              style={{
+                                fontSize: "12px",
+                                color: isMultiShot ? "#f43f5e" : "#94a3b8",
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: "6px",
+                                cursor: "pointer",
+                                background: isMultiShot ? "rgba(244, 63, 94, 0.18)" : "rgba(255, 255, 255, 0.06)",
+                                border: isMultiShot ? "1.5px solid #f43f5e" : "1px dashed rgba(255, 255, 255, 0.25)",
+                                padding: "5px 10px",
+                                borderRadius: "6px",
+                                fontWeight: isMultiShot ? "bold" : "normal",
+                                userSelect: "none",
+                                transition: "all 0.15s ease"
+                              }}
+                              title="체크: 카메라 앵글이 전환되는 멀티샷(다각도 연출)을 활성화합니다."
+                            >
+                              <input
+                                type="checkbox"
+                                checked={isMultiShot}
+                                onChange={(e) => setMultiShotsMap((prev) => ({ ...prev, [scene.scene_id]: e.target.checked }))}
+                                style={{ cursor: "pointer", accentColor: "#e11d48", width: "15px", height: "15px" }}
+                              />
+                              {isMultiShot ? "🎥 멀티샷 (ON)" : "🎥 멀티샷 (OFF)"}
+                            </label>
+
+                            {onGenerateSceneImage && (
+                              <button
+                                className="secondary-button"
+                                disabled={isBusy || isThisImageBusy}
+                                onClick={() => handleSceneImageClick(scene.scene_id)}
+                                type="button"
+                                style={{ padding: "4px 10px", fontSize: "12px" }}
+                                title={`${currentImageModel.name} 모델로 ${isMatched ? "클라이맥스 목적지 이미지" : "시작 이미지"}를 생성합니다`}
+                              >
+                                {isThisImageBusy ? (
+                                  <span style={{ display: "inline-flex", alignItems: "center", gap: "4px", color: "#0284c7", fontWeight: "bold" }}>
+                                    <span className="spinner-icon">⏳</span> 이미지 생성 중...
+                                  </span>
+                                ) : isMatched ? (
+                                  `🏁 클라이맥스 이미지 생성 (${currentImageModel.name})`
+                                ) : (
+                                  `🖼️ 시작 이미지 생성 (${currentImageModel.name})`
+                                )}
+                              </button>
+                            )}
+
+                            {onGenerateSceneVideo && (
+                              (() => {
+                                // 앞 씬 매칭 ON인 경우: 앞 씬의 비디오가 완료되었는지 확인 (앞 씬이 비디오 생성 중이거나 결과가 없으면 대기 필요)
+                                const isMatchedNeedWait = scene.scene_id > 1 && isMatched && (
+                                  !Boolean(videoScenes.find((s) => s.scene_id === scene.scene_id - 1)?.final_frame_url || videoScenes.find((s) => s.scene_id === scene.scene_id - 1)?.generated_video_url)
+                                  || Boolean(busyVideoScenes[scene.scene_id - 1])
+                                );
+
+                                return (
+                                  <button
+                                    className="primary-button"
+                                    disabled={isBusy || !hasStartImage || isThisImageBusy || isThisVideoBusy || isMatchedNeedWait}
+                                    onClick={() => handleSceneVideoClick(scene.scene_id, Math.max(4, Math.round(scene.target_duration)), isMultiShot, isMatched)}
+                                    type="button"
+                                    style={{
+                                      padding: "4px 10px",
+                                      fontSize: "12px",
+                                      ...(isThisVideoBusy
+                                        ? { background: "#9333ea", color: "#ffffff", border: "1.5px solid #d8b4fe", cursor: "wait", opacity: 1 }
+                                        : !hasStartImage || isMatchedNeedWait
+                                        ? { opacity: 0.6 }
+                                        : {})
+                                    }}
+                                    title={
+                                      !hasStartImage
+                                        ? "⚠️ 시작 이미지가 아직 없습니다. 먼저 왼쪽의 [이미지 생성] 버튼을 눌러주세요."
+                                        : isThisVideoBusy
+                                        ? "비디오 생성이 진행 중입니다..."
+                                        : isMatchedNeedWait
+                                        ? `⚠️ Scene ${scene.scene_id - 1}의 비디오가 완료되어야 [앞 씬 매칭] 생성을 시작할 수 있습니다 (단독 생성을 원하시면 [앞 씬 매칭]을 OFF로 꺼주세요).`
+                                        : `${currentVideoModel.name} 모델로 비디오를 생성합니다 (목표: ${scene.target_duration.toFixed(1)}초)`
+                                    }
+                                  >
+                                    {isThisVideoBusy ? (
+                                      <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", color: "#ffffff", fontWeight: "bold" }}>
+                                        <span className="spinner-icon">⏳</span> 🎬 비디오 생성 중...
+                                      </span>
+                                    ) : !hasStartImage ? (
+                                      `🎬 비디오 생성 (⚠️ 시작 이미지 필요)`
+                                    ) : isMatchedNeedWait ? (
+                                      `🎬 비디오 생성 (⏳ Scene ${scene.scene_id - 1} 완료 대기)`
+                                    ) : hasVideo ? (
+                                      `🔄 비디오 다시 생성 (${scene.scene_id > 1 && isMatched ? "도킹 매칭" : "단독 모션"}${isMultiShot ? " + 멀티샷" : ""})`
+                                    ) : (
+                                      `🎬 비디오 생성 (${scene.scene_id > 1 && isMatched ? "도킹 매칭" : "단독 모션"}${isMultiShot ? " + 멀티샷" : ""})`
+                                    )}
+                                  </button>
+                                );
+                              })()
+                            )}
+
+                            {onPassContinuity && hasFinalFrame && !isLastScene && (
+                              <button
+                                className="secondary-button"
+                                disabled={isBusy}
+                                onClick={() => onPassContinuity(scene.scene_id)}
+                                type="button"
+                                style={{ padding: "4px 10px", fontSize: "12px", borderColor: "#38bdf8", color: "#38bdf8" }}
+                                title="이 씬의 마지막 비디오 프레임을 다음 씬의 시작 이미지로 복사합니다"
+                              >
+                                ➡️ 다음 씬(Scene {scene.scene_id + 1})으로 프레임 인계
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* 나레이션 */}
+                        <div style={{ background: "#f8fafc", border: "1px solid #cbd5e1", padding: "0.6rem 0.8rem", borderRadius: "6px", fontSize: "0.92rem", color: "#0f172a" }}>
+                          🎙️ <strong>나레이션:</strong> <em>"{scene.narration}"</em>
+                        </div>
+
+                        {/* 💡 AI 생성 프롬프트 박스 (이미지 프롬프트 & 비디오 모션 프롬프트) */}
+                        {editingPromptSceneId === scene.scene_id ? (
+                          <div
+                            style={{
+                              background: "#0f172a",
+                              border: "1.5px solid #38bdf8",
+                              borderRadius: "8px",
+                              padding: "0.85rem 1rem",
+                              display: "flex",
+                              flexDirection: "column",
+                              gap: "0.6rem",
+                              fontSize: "12px",
+                              boxShadow: "0 0 15px rgba(56, 189, 248, 0.2)"
+                            }}
+                          >
+                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                              <span style={{ color: "#38bdf8", fontWeight: "bold" }}>
+                                ✏️ Scene {scene.scene_id} 프롬프트 직접 편집
+                              </span>
+                              <span style={{ fontSize: "11px", color: "#94a3b8" }}>영문 단어를 자유롭게 수정하세요</span>
+                            </div>
+
+                            <div>
+                              <label style={{ color: "#38bdf8", fontWeight: "bold", fontSize: "11px", marginBottom: "4px", display: "block" }}>
+                                🖼️ 시작/클라이맥스 이미지 프롬프트:
+                              </label>
+                              <textarea
+                                rows={3}
+                                value={editImagePrompt}
+                                onChange={(e) => setEditImagePrompt(e.target.value)}
+                                disabled={isSavingPrompts}
+                                style={{
+                                  width: "100%",
+                                  background: "rgba(0,0,0,0.6)",
+                                  border: "1px solid #38bdf8",
+                                  borderRadius: "5px",
+                                  color: "#f8fafc",
+                                  fontSize: "12px",
+                                  padding: "8px 10px",
+                                  fontFamily: "monospace",
+                                  resize: "vertical",
+                                  boxSizing: "border-box"
+                                }}
+                              />
+                            </div>
+
+                            <div>
+                              <label style={{ color: "#c084fc", fontWeight: "bold", fontSize: "11px", marginBottom: "4px", display: "block" }}>
+                                🎬 비디오 모션 프롬프트:
+                              </label>
+                              <textarea
+                                rows={3}
+                                value={editVideoPrompt}
+                                onChange={(e) => setEditVideoPrompt(e.target.value)}
+                                disabled={isSavingPrompts}
+                                style={{
+                                  width: "100%",
+                                  background: "rgba(0,0,0,0.6)",
+                                  border: "1px solid #c084fc",
+                                  borderRadius: "5px",
+                                  color: "#f8fafc",
+                                  fontSize: "12px",
+                                  padding: "8px 10px",
+                                  fontFamily: "monospace",
+                                  resize: "vertical",
+                                  boxSizing: "border-box"
+                                }}
+                              />
+                            </div>
+
+                            <div style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end", marginTop: "4px" }}>
+                              <button
+                                type="button"
+                                className="primary-button"
+                                disabled={isSavingPrompts}
+                                onClick={() => handleSavePrompts(scene.scene_id)}
+                                style={{ fontSize: "11px", padding: "5px 12px", background: "#0284c7" }}
+                              >
+                                {isSavingPrompts ? "⏳ 저장 중..." : "💾 프롬프트 저장"}
+                              </button>
+                              <button
+                                type="button"
+                                className="secondary-button"
+                                disabled={isSavingPrompts}
+                                onClick={cancelEditingPrompts}
+                                style={{ fontSize: "11px", padding: "5px 10px" }}
+                              >
+                                취소
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div
+                            style={{
+                              background: "#0f172a",
+                              border: "1px solid #334155",
+                              borderRadius: "8px",
+                              padding: "0.85rem 1rem",
+                              display: "flex",
+                              flexDirection: "column",
+                              gap: "0.6rem",
+                              fontSize: "12px",
+                              fontFamily: "monospace"
+                            }}
+                          >
+                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "6px" }}>
+                              <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+                                <span style={{ color: "#38bdf8", fontWeight: "bold", display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                                  {isMatched ? "🏁 클라이맥스(종료) 이미지 프롬프트" : "🖼️ 시작 이미지 프롬프트"} ({currentImageModel.name}):
+                                  {isMatched && (
+                                    <span style={{ fontSize: "10px", background: "rgba(56, 189, 248, 0.2)", color: "#38bdf8", padding: "1px 6px", borderRadius: "3px", fontWeight: "normal" }}>
+                                      도착점 앵커(End Frame) 매칭 ON
                                     </span>
                                   )}
+                                </span>
+
+                                {/* 🎯 에셋 시트 선별 참조 주입 배지 */}
+                                {productionState?.asset_sheet?.has_sheet && useAssetSheet && (
+                                  <div style={{ display: "inline-flex", alignItems: "center", gap: "4px", flexWrap: "wrap" }}>
+                                    {(scene.active_references && scene.active_references.length > 0) ? (
+                                      scene.active_references.map((refKey) => {
+                                        if (refKey === "character") {
+                                          return (
+                                            <span key="char" style={{ fontSize: "10px", background: "rgba(59, 130, 246, 0.25)", color: "#93c5fd", border: "1px solid rgba(59, 130, 246, 0.4)", padding: "1px 6px", borderRadius: "4px", fontWeight: "bold" }}>
+                                              🔗 🧍 {productionState?.asset_sheet?.character_name || "캐릭터"}
+                                            </span>
+                                          );
+                                        }
+                                        if (refKey === "prop_1") {
+                                          return (
+                                            <span key="p1" style={{ fontSize: "10px", background: "rgba(16, 185, 129, 0.25)", color: "#6ee7b7", border: "1px solid rgba(16, 185, 129, 0.4)", padding: "1px 6px", borderRadius: "4px", fontWeight: "bold" }}>
+                                              🔗 🧪 {productionState?.asset_sheet?.prop_1_name || "소품1"}
+                                            </span>
+                                          );
+                                        }
+                                        if (refKey === "prop_2") {
+                                          return (
+                                            <span key="p2" style={{ fontSize: "10px", background: "rgba(245, 158, 11, 0.25)", color: "#fcd34d", border: "1px solid rgba(245, 158, 11, 0.4)", padding: "1px 6px", borderRadius: "4px", fontWeight: "bold" }}>
+                                              🔗 📦 {productionState?.asset_sheet?.prop_2_name || "소품2"}
+                                            </span>
+                                          );
+                                        }
+                                        return null;
+                                      })
+                                    ) : (
+                                      <span style={{ fontSize: "10px", background: "rgba(148, 163, 184, 0.15)", color: "#94a3b8", padding: "1px 6px", borderRadius: "4px" }}>
+                                        사물/배경 단독 (캐릭터 미주입)
+                                      </span>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                                <button
+                                  type="button"
+                                  className="secondary-button"
+                                  onClick={() => startEditingPrompts(scene.scene_id, scene.start_image_prompt, scene.video_prompt)}
+                                  style={{ fontSize: "11px", padding: "2px 8px", color: "#38bdf8", borderColor: "rgba(56, 189, 248, 0.4)" }}
+                                  title="프롬프트 영문 텍스트를 직접 수정합니다"
+                                >
+                                  ✏️ 프롬프트 직접 편집
+                                </button>
+                                <span style={{ fontSize: "11px", color: "#4ade80", fontWeight: "bold" }}>✓ 설계 완료</span>
+                              </div>
+                            </div>
+                            <p style={{ margin: 0, color: "#e2e8f0", lineHeight: "1.45", background: "rgba(255,255,255,0.06)", padding: "0.55rem 0.75rem", borderRadius: "5px", border: "1px solid rgba(255,255,255,0.1)" }}>
+                              {scene.start_image_prompt}
+                            </p>
+
+                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "2px", flexWrap: "wrap", gap: "6px" }}>
+                              <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+                                <span style={{ color: "#c084fc", fontWeight: "bold", display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                                  {isMatched ? "🎬 비디오 도킹 모션 프롬프트" : "🎬 비디오 모션 프롬프트"} ({currentVideoModel.name}):
+                                  {isMatched && (
+                                    <span style={{ fontSize: "10px", background: "rgba(192, 132, 252, 0.2)", color: "#d8b4fe", padding: "1px 6px", borderRadius: "3px", fontWeight: "normal" }}>
+                                      이전 씬 끝 ➔ 클라이맥스 도킹
+                                    </span>
+                                  )}
+                                </span>
+                                {scene.camera_movement && (
+                                  <span
+                                    style={{
+                                      fontSize: "11px",
+                                      background: "linear-gradient(135deg, rgba(168, 85, 247, 0.25), rgba(126, 34, 206, 0.35))",
+                                      color: "#e9d5ff",
+                                      border: "1px solid rgba(192, 132, 252, 0.4)",
+                                      padding: "2px 8px",
+                                      borderRadius: "12px",
+                                      fontWeight: 600,
+                                      display: "inline-flex",
+                                      alignItems: "center",
+                                      gap: "4px"
+                                    }}
+                                  >
+                                    🎥 {scene.camera_movement}
+                                  </span>
+                                )}
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => openMotionModal(scene.scene_id, scene.narration, scene.camera_movement)}
+                                style={{
+                                  fontSize: "11px",
+                                  padding: "3px 10px",
+                                  cursor: "pointer",
+                                  borderRadius: "6px",
+                                  border: "1px solid #a855f7",
+                                  background: "rgba(168, 85, 247, 0.18)",
+                                  color: "#d8b4fe",
+                                  fontWeight: "bold",
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: "5px"
+                                }}
+                                title="aicameramovements 기반 적절한 모션 추천 및 변경"
+                              >
+                                ✨ 🎥 카메라 모션 추천 / 변경
+                              </button>
+                            </div>
+                            <p style={{ margin: 0, color: "#e2e8f0", lineHeight: "1.45", background: "rgba(255,255,255,0.06)", padding: "0.55rem 0.75rem", borderRadius: "5px", border: "1px solid rgba(255,255,255,0.1)" }}>
+                              {scene.video_prompt}
+                            </p>
+                          </div>
+                        )}
+
+                        {/* 4단계 비주얼 파이프라인 (이전 끝 -> 시작 이미지 -> Veo 비디오 -> 마지막 프레임) */}
+                        <div
+                          style={{
+                            display: "grid",
+                            gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
+                            gap: "0.75rem",
+                            background: "rgba(0, 0, 0, 0.4)",
+                            padding: "1rem",
+                            borderRadius: "8px",
+                            border: "1px solid rgba(255, 255, 255, 0.08)"
+                          }}
+                        >
+                          {/* 1. 이전 씬 마지막 프레임 */}
+                          <div
+                            style={{
+                              textAlign: "center",
+                              display: "flex",
+                              flexDirection: "column",
+                              opacity: scene.scene_id > 1 && !isMatched ? 0.4 : 1,
+                              transition: "opacity 0.2s ease"
+                            }}
+                          >
+                            <div style={{ fontSize: "11px", color: scene.scene_id > 1 && !isMatched ? "#94a3b8" : "#38bdf8", marginBottom: "4px", fontWeight: "600", display: "flex", alignItems: "center", justifyContent: "center", gap: "4px" }}>
+                              {scene.scene_id > 1 && !isMatched ? (
+                                <span style={{ background: "rgba(255,255,255,0.1)", color: "#94a3b8", fontSize: "10px", padding: "1px 6px", borderRadius: "3px" }}>
+                                  🚫 앞 씬 연결 안함 (단독 모드)
+                                </span>
+                              ) : scene.continuity.prev_final_frame_url ? (
+                                `⬅️ Scene ${scene.scene_id - 1} 끝 (출발 앵커)`
+                              ) : (
+                                "🎬 쇼츠 오프닝 (첫 씬 출발점)"
+                              )}
+                            </div>
+                            <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                              {scene.continuity.prev_final_frame_url ? (
+                                <img
+                                  src={`${scene.continuity.prev_final_frame_url}?t=${cacheBuster}`}
+                                  alt={`Scene ${scene.scene_id - 1} final frame`}
+                                  style={{ width: "100%", maxHeight: "200px", objectFit: "contain", borderRadius: "6px", border: scene.scene_id > 1 && !isMatched ? "1px dashed rgba(255,255,255,0.2)" : "1.5px solid #38bdf8" }}
+                                />
+                              ) : (
+                                <div style={{ width: "100%", height: "180px", display: "flex", alignItems: "center", justifyContent: "center", border: "1px dashed rgba(255,255,255,0.15)", borderRadius: "6px", color: "#64748b", fontSize: "12px" }}>
+                                  영상 시작 프레임
                                 </div>
                               )}
                             </div>
-                            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                              <button
-                                type="button"
-                                className="secondary-button"
-                                onClick={() => startEditingPrompts(scene.scene_id, scene.start_image_prompt, scene.video_prompt)}
-                                style={{ fontSize: "11px", padding: "2px 8px", color: "#38bdf8", borderColor: "rgba(56, 189, 248, 0.4)" }}
-                                title="프롬프트 영문 텍스트를 직접 수정합니다"
-                              >
-                                ✏️ 프롬프트 직접 편집
-                              </button>
-                              <span style={{ fontSize: "11px", color: "#4ade80", fontWeight: "bold" }}>✓ 설계 완료</span>
-                            </div>
                           </div>
-                          <p style={{ margin: 0, color: "#e2e8f0", lineHeight: "1.45", background: "rgba(255,255,255,0.06)", padding: "0.55rem 0.75rem", borderRadius: "5px", border: "1px solid rgba(255,255,255,0.1)" }}>
-                            {scene.start_image_prompt}
-                          </p>
 
-                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "2px", flexWrap: "wrap", gap: "6px" }}>
-                            <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
-                              <span style={{ color: "#c084fc", fontWeight: "bold", display: "inline-flex", alignItems: "center", gap: "6px" }}>
-                                {isMatched ? "🎬 비디오 도킹 모션 프롬프트" : "🎬 비디오 모션 프롬프트"} ({currentVideoModel.name}):
-                                {isMatched && (
-                                  <span style={{ fontSize: "10px", background: "rgba(192, 132, 252, 0.2)", color: "#d8b4fe", padding: "1px 6px", borderRadius: "3px", fontWeight: "normal" }}>
-                                    이전 씬 끝 ➔ 클라이맥스 도킹
-                                  </span>
-                                )}
+                          {/* 2. 현재 씬 이미지 (매칭 여부에 따라 클라이맥스 도착점 vs 시작 앵커) */}
+                          <div style={{ textAlign: "center", display: "flex", flexDirection: "column" }}>
+                            <div style={{ fontSize: "11px", color: isMatched ? "#38bdf8" : "#38bdf8", marginBottom: "4px", fontWeight: "bold" }}>
+                              {isMatched
+                                ? `🏁 Scene ${scene.scene_id} 클라이맥스 (종료) 이미지`
+                                : `🎯 Scene ${scene.scene_id} 시작 이미지`}
+                              <span style={{ marginLeft: "4px", fontSize: "10px", color: isMatched ? "#7dd3fc" : "#94a3b8" }}>
+                                {isMatched ? "[도착 앵커]" : "[시작 앵커]"}
                               </span>
-                              {scene.camera_movement && (
-                                <span
-                                  style={{
-                                    fontSize: "11px",
-                                    background: "linear-gradient(135deg, rgba(168, 85, 247, 0.25), rgba(126, 34, 206, 0.35))",
-                                    color: "#e9d5ff",
-                                    border: "1px solid rgba(192, 132, 252, 0.4)",
-                                    padding: "2px 8px",
-                                    borderRadius: "12px",
-                                    fontWeight: 600,
-                                    display: "inline-flex",
-                                    alignItems: "center",
-                                    gap: "4px"
-                                  }}
-                                >
-                                  🎥 {scene.camera_movement}
-                                </span>
+                            </div>
+                            <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                              {hasStartImage ? (
+                                <img
+                                  src={`${scene.start_image_url}?t=${cacheBuster}`}
+                                  alt={`Scene ${scene.scene_id} ${isMatched ? "climax frame" : "start frame"}`}
+                                  style={{ width: "100%", maxHeight: "200px", objectFit: "contain", borderRadius: "6px", border: isMatched ? "2px solid #38bdf8" : "2px solid #0284c7", boxShadow: "0 2px 8px rgba(56, 189, 248, 0.2)" }}
+                                />
+                              ) : (
+                                <div style={{ width: "100%", height: "180px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", border: "1px dashed rgba(56,189,248,0.4)", borderRadius: "6px", color: "#94a3b8", fontSize: "12px", padding: "0.5rem" }}>
+                                  <span>이미지 미생성</span>
+                                  <small className="muted">[이미지 생성] 클릭</small>
+                                </div>
                               )}
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => openMotionModal(scene.scene_id, scene.narration, scene.camera_movement)}
-                              style={{
-                                fontSize: "11px",
-                                padding: "3px 10px",
-                                cursor: "pointer",
-                                borderRadius: "6px",
-                                border: "1px solid #a855f7",
-                                background: "rgba(168, 85, 247, 0.18)",
-                                color: "#d8b4fe",
-                                fontWeight: "bold",
-                                display: "inline-flex",
-                                alignItems: "center",
-                                gap: "5px"
-                              }}
-                              title="aicameramovements 기반 적절한 모션 추천 및 변경"
-                            >
-                              ✨ 🎥 카메라 모션 추천 / 변경
-                            </button>
                           </div>
-                          <p style={{ margin: 0, color: "#e2e8f0", lineHeight: "1.45", background: "rgba(255,255,255,0.06)", padding: "0.55rem 0.75rem", borderRadius: "5px", border: "1px solid rgba(255,255,255,0.1)" }}>
-                            {scene.video_prompt}
-                          </p>
-                        </div>
-                      )}
 
-                      {/* 4단계 비주얼 파이프라인 (이전 끝 -> 시작 이미지 -> Veo 비디오 -> 마지막 프레임) */}
-                      <div
-                        style={{
-                          display: "grid",
-                          gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
-                          gap: "0.75rem",
-                          background: "rgba(0, 0, 0, 0.4)",
-                          padding: "1rem",
-                          borderRadius: "8px",
-                          border: "1px solid rgba(255, 255, 255, 0.08)"
-                        }}
-                      >
-                        {/* 1. 이전 씬 마지막 프레임 */}
+                          {/* 3. 현재 씬 비디오 */}
+                          <div style={{ textAlign: "center", display: "flex", flexDirection: "column" }}>
+                            <div style={{ fontSize: "11px", color: "#a78bfa", marginBottom: "4px", fontWeight: "bold" }}>
+                              {isMatched
+                                ? `🎬 Scene ${scene.scene_id} 비디오 (도킹 매칭)`
+                                : `🎬 Scene ${scene.scene_id} 비디오 (단독 모션)`}
+                            </div>
+                            <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                              {hasVideo ? (
+                                <video
+                                  controls
+                                  loop
+                                  muted
+                                  playsInline
+                                  src={`${scene.generated_video_url}?t=${cacheBuster}`}
+                                  style={{ width: "100%", maxHeight: "200px", borderRadius: "6px", border: "2px solid #a78bfa", background: "#000" }}
+                                />
+                              ) : (
+                                <div style={{ width: "100%", height: "180px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", border: "1px dashed rgba(167,139,250,0.4)", borderRadius: "6px", color: "#94a3b8", fontSize: "12px", padding: "0.5rem" }}>
+                                  <span>비디오 미생성</span>
+                                  <small className="muted">[비디오 생성] 클릭</small>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* 4. 추출된 마지막 프레임 (Final Frame) */}
+                          <div style={{ textAlign: "center", display: "flex", flexDirection: "column" }}>
+                            <div style={{ fontSize: "11px", color: "#34d399", marginBottom: "4px", fontWeight: "bold" }}>
+                              🏁 Scene {scene.scene_id} 마지막 프레임 (ffmpeg 추출)
+                            </div>
+                            <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                              {hasFinalFrame ? (
+                                <img
+                                  src={`${scene.final_frame_url}?t=${cacheBuster}`}
+                                  alt={`Scene ${scene.scene_id} final frame`}
+                                  style={{ width: "100%", maxHeight: "200px", objectFit: "contain", borderRadius: "6px", border: "2px solid #34d399", boxShadow: "0 2px 8px rgba(52, 211, 153, 0.2)" }}
+                                />
+                              ) : (
+                                <div style={{ width: "100%", height: "180px", display: "flex", alignItems: "center", justifyContent: "center", border: "1px dashed rgba(52,211,153,0.3)", borderRadius: "6px", color: "#64748b", fontSize: "12px" }}>
+                                  비디오 완료 후 자동 추출
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* 연속성 인계 정보 */}
+                        <div style={{ background: "rgba(255, 255, 255, 0.02)", padding: "0.6rem 0.8rem", borderRadius: "6px", fontSize: "0.85rem", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "0.5rem" }}>
+                          <div>🎥 <strong>카메라:</strong> <span className="muted">{scene.continuity.camera}</span></div>
+                          <div>📦 <strong>피사체:</strong> <span className="muted">{scene.continuity.subject_state}</span></div>
+                          <div>💡 <strong>조명:</strong> <span className="muted">{scene.continuity.lighting}</span></div>
+                          <div style={{ gridColumn: "1 / -1", color: "#38bdf8" }}>
+                            🔗 <strong>연속성 인계(Handoff):</strong> {scene.continuity.handoff_description}
+                          </div>
+                        </div>
+
+                        {/* 💬 씬 피드백 & 프롬프트 AI 수정 & 다시 생성 박스 (이미지 / 영상 완전 분리) */}
                         <div
                           style={{
-                            textAlign: "center",
+                            background: "linear-gradient(135deg, rgba(30, 41, 59, 0.75) 0%, rgba(15, 23, 42, 0.85) 100%)",
+                            border: "1px solid rgba(56, 189, 248, 0.35)",
+                            borderRadius: "10px",
+                            padding: "1rem",
                             display: "flex",
                             flexDirection: "column",
-                            opacity: scene.scene_id > 1 && !isMatched ? 0.4 : 1,
-                            transition: "opacity 0.2s ease"
+                            gap: "0.85rem"
                           }}
                         >
-                          <div style={{ fontSize: "11px", color: scene.scene_id > 1 && !isMatched ? "#94a3b8" : "#38bdf8", marginBottom: "4px", fontWeight: "600", display: "flex", alignItems: "center", justifyContent: "center", gap: "4px" }}>
-                            {scene.scene_id > 1 && !isMatched ? (
-                              <span style={{ background: "rgba(255,255,255,0.1)", color: "#94a3b8", fontSize: "10px", padding: "1px 6px", borderRadius: "3px" }}>
-                                🚫 앞 씬 연결 안함 (단독 모드)
-                              </span>
-                            ) : scene.continuity.prev_final_frame_url ? (
-                              `⬅️ Scene ${scene.scene_id - 1} 끝 (출발 앵커)`
-                            ) : (
-                              "🎬 쇼츠 오프닝 (첫 씬 출발점)"
-                            )}
-                          </div>
-                          <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                            {scene.continuity.prev_final_frame_url ? (
-                              <img
-                                src={`${scene.continuity.prev_final_frame_url}?t=${cacheBuster}`}
-                                alt={`Scene ${scene.scene_id - 1} final frame`}
-                                style={{ width: "100%", maxHeight: "200px", objectFit: "contain", borderRadius: "6px", border: scene.scene_id > 1 && !isMatched ? "1px dashed rgba(255,255,255,0.2)" : "1.5px solid #38bdf8" }}
-                              />
-                            ) : (
-                              <div style={{ width: "100%", height: "180px", display: "flex", alignItems: "center", justifyContent: "center", border: "1px dashed rgba(255,255,255,0.15)", borderRadius: "6px", color: "#64748b", fontSize: "12px" }}>
-                                영상 시작 프레임
-                              </div>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* 2. 현재 씬 이미지 (매칭 여부에 따라 클라이맥스 도착점 vs 시작 앵커) */}
-                        <div style={{ textAlign: "center", display: "flex", flexDirection: "column" }}>
-                          <div style={{ fontSize: "11px", color: isMatched ? "#38bdf8" : "#38bdf8", marginBottom: "4px", fontWeight: "bold" }}>
-                            {isMatched
-                              ? `🏁 Scene ${scene.scene_id} 클라이맥스 (종료) 이미지`
-                              : `🎯 Scene ${scene.scene_id} 시작 이미지`}
-                            <span style={{ marginLeft: "4px", fontSize: "10px", color: isMatched ? "#7dd3fc" : "#94a3b8" }}>
-                              {isMatched ? "[도착 앵커]" : "[시작 앵커]"}
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
+                            <span style={{ fontSize: "13px", fontWeight: "bold", color: "#38bdf8", display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                              💬 Scene {scene.scene_id} 피드백 & AI 프롬프트 수정
+                            </span>
+                            <span style={{ fontSize: "11px", color: "#94a3b8" }}>
+                              이미지와 영상 피드백을 각각 독립적으로 입력하고 다시 생성할 수 있습니다.
                             </span>
                           </div>
-                          <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                            {hasStartImage ? (
-                              <img
-                                src={`${scene.start_image_url}?t=${cacheBuster}`}
-                                alt={`Scene ${scene.scene_id} ${isMatched ? "climax frame" : "start frame"}`}
-                                style={{ width: "100%", maxHeight: "200px", objectFit: "contain", borderRadius: "6px", border: isMatched ? "2px solid #38bdf8" : "2px solid #0284c7", boxShadow: "0 2px 8px rgba(56, 189, 248, 0.2)" }}
-                              />
-                            ) : (
-                              <div style={{ width: "100%", height: "180px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", border: "1px dashed rgba(56,189,248,0.4)", borderRadius: "6px", color: "#94a3b8", fontSize: "12px", padding: "0.5rem" }}>
-                                <span>이미지 미생성</span>
-                                <small className="muted">[이미지 생성] 클릭</small>
-                              </div>
-                            )}
-                          </div>
-                        </div>
 
-                        {/* 3. 현재 씬 비디오 */}
-                        <div style={{ textAlign: "center", display: "flex", flexDirection: "column" }}>
-                          <div style={{ fontSize: "11px", color: "#a78bfa", marginBottom: "4px", fontWeight: "bold" }}>
-                            {isMatched
-                              ? `🎬 Scene ${scene.scene_id} 비디오 (도킹 매칭)`
-                              : `🎬 Scene ${scene.scene_id} 비디오 (단독 모션)`}
-                          </div>
-                          <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                            {hasVideo ? (
-                              <video
-                                controls
-                                loop
-                                muted
-                                playsInline
-                                src={`${scene.generated_video_url}?t=${cacheBuster}`}
-                                style={{ width: "100%", maxHeight: "200px", borderRadius: "6px", border: "2px solid #a78bfa", background: "#000" }}
-                              />
-                            ) : (
-                              <div style={{ width: "100%", height: "180px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", border: "1px dashed rgba(167,139,250,0.4)", borderRadius: "6px", color: "#94a3b8", fontSize: "12px", padding: "0.5rem" }}>
-                                <span>비디오 미생성</span>
-                                <small className="muted">[비디오 생성] 클릭</small>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* 4. 추출된 마지막 프레임 (Final Frame) */}
-                        <div style={{ textAlign: "center", display: "flex", flexDirection: "column" }}>
-                          <div style={{ fontSize: "11px", color: "#34d399", marginBottom: "4px", fontWeight: "bold" }}>
-                            🏁 Scene {scene.scene_id} 마지막 프레임 (ffmpeg 추출)
-                          </div>
-                          <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                            {hasFinalFrame ? (
-                              <img
-                                src={`${scene.final_frame_url}?t=${cacheBuster}`}
-                                alt={`Scene ${scene.scene_id} final frame`}
-                                style={{ width: "100%", maxHeight: "200px", objectFit: "contain", borderRadius: "6px", border: "2px solid #34d399", boxShadow: "0 2px 8px rgba(52, 211, 153, 0.2)" }}
-                              />
-                            ) : (
-                              <div style={{ width: "100%", height: "180px", display: "flex", alignItems: "center", justifyContent: "center", border: "1px dashed rgba(52,211,153,0.3)", borderRadius: "6px", color: "#64748b", fontSize: "12px" }}>
-                                비디오 완료 후 자동 추출
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* 연속성 인계 정보 */}
-                      <div style={{ background: "rgba(255, 255, 255, 0.02)", padding: "0.6rem 0.8rem", borderRadius: "6px", fontSize: "0.85rem", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "0.5rem" }}>
-                        <div>🎥 <strong>카메라:</strong> <span className="muted">{scene.continuity.camera}</span></div>
-                        <div>📦 <strong>피사체:</strong> <span className="muted">{scene.continuity.subject_state}</span></div>
-                        <div>💡 <strong>조명:</strong> <span className="muted">{scene.continuity.lighting}</span></div>
-                        <div style={{ gridColumn: "1 / -1", color: "#38bdf8" }}>
-                          🔗 <strong>연속성 인계(Handoff):</strong> {scene.continuity.handoff_description}
-                        </div>
-                      </div>
-
-                      {/* 💬 씬 피드백 & 프롬프트 AI 수정 & 다시 생성 박스 (이미지 / 영상 완전 분리) */}
-                      <div
-                        style={{
-                          background: "linear-gradient(135deg, rgba(30, 41, 59, 0.75) 0%, rgba(15, 23, 42, 0.85) 100%)",
-                          border: "1px solid rgba(56, 189, 248, 0.35)",
-                          borderRadius: "10px",
-                          padding: "1rem",
-                          display: "flex",
-                          flexDirection: "column",
-                          gap: "0.85rem"
-                        }}
-                      >
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
-                          <span style={{ fontSize: "13px", fontWeight: "bold", color: "#38bdf8", display: "inline-flex", alignItems: "center", gap: "6px" }}>
-                            💬 Scene {scene.scene_id} 피드백 & AI 프롬프트 수정
-                          </span>
-                          <span style={{ fontSize: "11px", color: "#94a3b8" }}>
-                            이미지와 영상 피드백을 각각 독립적으로 입력하고 다시 생성할 수 있습니다.
-                          </span>
-                        </div>
-
-                        {/* 2단 분할 그리드: 왼쪽 이미지 피드백 / 오른쪽 영상 피드백 */}
-                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "0.85rem" }}>
+                          {/* 2단 분할 그리드: 왼쪽 이미지 피드백 / 오른쪽 영상 피드백 */}
+                          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "0.85rem" }}>
                           
-                          {/* 🎨 1. 이미지 전용 피드백 */}
-                          <div
-                            style={{
-                              background: "rgba(2, 132, 199, 0.08)",
-                              border: "1px solid rgba(56, 189, 248, 0.3)",
-                              borderRadius: "8px",
-                              padding: "0.75rem",
-                              display: "flex",
-                              flexDirection: "column",
-                              gap: "0.5rem"
-                            }}
-                          >
-                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                              <strong style={{ fontSize: "12px", color: "#38bdf8", display: "inline-flex", alignItems: "center", gap: "5px" }}>
-                                {isMatched ? "🏁 클라이맥스(종료) 이미지 피드백" : "🎨 시작 이미지 피드백"} ({currentImageModel.name})
-                              </strong>
-                              {scene.last_image_feedback && (
-                                <span style={{ fontSize: "10px", color: "#7dd3fc" }} title={scene.last_image_feedback}>
-                                  최근: "{scene.last_image_feedback.slice(0, 18)}..."
-                                </span>
-                              )}
-                            </div>
-
-                            <textarea
-                              rows={2}
-                              value={imageFeedbackMap[scene.scene_id] ?? ""}
-                              onChange={(e) => setImageFeedbackMap((prev) => ({ ...prev, [scene.scene_id]: e.target.value }))}
-                              placeholder={
-                                isMatched
-                                  ? "씬의 클라이맥스 정점 / 완성된 결과 이미지 수정사항 입력 (예: 결과물이 화려하게 펼쳐진 모습, 캐릭터의 통쾌한 표정, 빨대 꼭대기의 장관...)"
-                                  : "0초 시작 이미지 수정사항 입력 (예: 캐릭터 표정을 깜짝 놀란 표정으로, 빨대를 더 투명하게, 배경을 밝은 하늘로...)"
-                              }
-                              disabled={Boolean(feedbackLoadingMap[`${scene.scene_id}_image`]) || isBusy}
+                            {/* 🎨 1. 이미지 전용 피드백 */}
+                            <div
                               style={{
-                                width: "100%",
-                                background: "rgba(0, 0, 0, 0.4)",
-                                border: "1px solid rgba(56, 189, 248, 0.25)",
-                                borderRadius: "6px",
-                                padding: "0.5rem 0.7rem",
-                                color: "#f8fafc",
-                                fontSize: "12px",
-                                resize: "vertical",
-                                boxSizing: "border-box"
+                                background: "rgba(2, 132, 199, 0.08)",
+                                border: "1px solid rgba(56, 189, 248, 0.3)",
+                                borderRadius: "8px",
+                                padding: "0.75rem",
+                                display: "flex",
+                                flexDirection: "column",
+                                gap: "0.5rem"
                               }}
-                            />
-
-                            {feedbackLoadingMap[`${scene.scene_id}_image`] && (
-                              <div style={{ fontSize: "11px", color: "#38bdf8", fontWeight: "bold", display: "flex", alignItems: "center", gap: "4px" }}>
-                                <span className="spinner-icon">⏳</span> {feedbackLoadingMap[`${scene.scene_id}_image`]}
+                            >
+                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                                <strong style={{ fontSize: "12px", color: "#38bdf8", display: "inline-flex", alignItems: "center", gap: "5px" }}>
+                                  {isMatched ? "🏁 클라이맥스(종료) 이미지 피드백" : "🎨 시작 이미지 피드백"} ({currentImageModel.name})
+                                </strong>
+                                {scene.last_image_feedback && (
+                                  <span style={{ fontSize: "10px", color: "#7dd3fc" }} title={scene.last_image_feedback}>
+                                    최근: "{scene.last_image_feedback.slice(0, 18)}..."
+                                  </span>
+                                )}
                               </div>
-                            )}
 
-                            <div style={{ display: "flex", gap: "0.4rem", alignItems: "center", flexWrap: "wrap", marginTop: "auto" }}>
-                              <button
-                                type="button"
-                                className="primary-button"
-                                disabled={Boolean(feedbackLoadingMap[`${scene.scene_id}_image`]) || isBusy || !imageFeedbackMap[scene.scene_id]?.trim()}
-                                onClick={() => handleFeedbackRegenerate(scene.scene_id, "image", Math.max(4, Math.round(scene.target_duration)), isMultiShot, isMatched)}
+                              <textarea
+                                rows={2}
+                                value={imageFeedbackMap[scene.scene_id] ?? ""}
+                                onChange={(e) => setImageFeedbackMap((prev) => ({ ...prev, [scene.scene_id]: e.target.value }))}
+                                placeholder={
+                                  isMatched
+                                    ? "씬의 클라이맥스 정점 / 완성된 결과 이미지 수정사항 입력 (예: 결과물이 화려하게 펼쳐진 모습, 캐릭터의 통쾌한 표정, 빨대 꼭대기의 장관...)"
+                                    : "0초 시작 이미지 수정사항 입력 (예: 캐릭터 표정을 깜짝 놀란 표정으로, 빨대를 더 투명하게, 배경을 밝은 하늘로...)"
+                                }
+                                disabled={Boolean(feedbackLoadingMap[`${scene.scene_id}_image`]) || isBusy}
                                 style={{
-                                  fontSize: "11px",
-                                  padding: "5px 10px",
-                                  background: "#0284c7",
-                                  border: "none",
-                                  color: "#ffffff",
-                                  fontWeight: "bold"
+                                  width: "100%",
+                                  background: "rgba(0, 0, 0, 0.4)",
+                                  border: "1px solid rgba(56, 189, 248, 0.25)",
+                                  borderRadius: "6px",
+                                  padding: "0.5rem 0.7rem",
+                                  color: "#f8fafc",
+                                  fontSize: "12px",
+                                  resize: "vertical",
+                                  boxSizing: "border-box"
                                 }}
-                                title="이미지 프롬프트를 AI가 수정한 뒤 이미지를 즉시 새로 만듭니다"
-                              >
-                                {isMatched ? "🏁 클라이맥스 이미지 다시 생성" : "🎨 시작 이미지 다시 생성"}
-                              </button>
+                              />
 
-                              <button
-                                type="button"
-                                className="secondary-button"
-                                disabled={Boolean(feedbackLoadingMap[`${scene.scene_id}_image`]) || isBusy || !imageFeedbackMap[scene.scene_id]?.trim()}
-                                onClick={() => handleFeedbackRegenerate(scene.scene_id, "prompt_image", Math.max(4, Math.round(scene.target_duration)), isMultiShot, isMatched)}
-                                style={{ fontSize: "11px", padding: "4px 8px" }}
-                                title="생성은 하지 않고 이미지 프롬프트만 수정합니다"
-                              >
-                                ✏️ 프롬프트만 수정
-                              </button>
-                            </div>
-                          </div>
-
-                          {/* 🎬 2. 영상(모션) 전용 피드백 */}
-                          <div
-                            style={{
-                              background: "rgba(124, 58, 237, 0.08)",
-                              border: "1px solid rgba(168, 85, 247, 0.3)",
-                              borderRadius: "8px",
-                              padding: "0.75rem",
-                              display: "flex",
-                              flexDirection: "column",
-                              gap: "0.5rem"
-                            }}
-                          >
-                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                              <strong style={{ fontSize: "12px", color: "#c084fc", display: "inline-flex", alignItems: "center", gap: "5px" }}>
-                                {isMatched ? "🎬 원테이크 도킹 모션 피드백" : "🎬 영상(모션) 피드백"} ({currentVideoModel.name})
-                              </strong>
-                              {scene.last_video_feedback && (
-                                <span style={{ fontSize: "10px", color: "#d8b4fe" }} title={scene.last_video_feedback}>
-                                  최근: "{scene.last_video_feedback.slice(0, 18)}..."
-                                </span>
+                              {feedbackLoadingMap[`${scene.scene_id}_image`] && (
+                                <div style={{ fontSize: "11px", color: "#38bdf8", fontWeight: "bold", display: "flex", alignItems: "center", gap: "4px" }}>
+                                  <span className="spinner-icon">⏳</span> {feedbackLoadingMap[`${scene.scene_id}_image`]}
+                                </div>
                               )}
-                            </div>
 
-                            <textarea
-                              rows={2}
-                              value={videoFeedbackMap[scene.scene_id] ?? ""}
-                              onChange={(e) => setVideoFeedbackMap((prev) => ({ ...prev, [scene.scene_id]: e.target.value }))}
-                              placeholder={
-                                isMatched
-                                  ? "이전 씬 끝에서 클라이맥스 목적지까지의 카메라 워킹 및 모션 수정 (예: 크레인 틸트업 속도 증가, 물방울 모션 강조...)"
-                                  : "카메라 워킹 및 동작 수정사항 입력 (예: 카메라가 아래에서 위로 빠르게 틸트업, 물방울이 튀는 움직임 강조...)"
-                              }
-                              disabled={Boolean(feedbackLoadingMap[`${scene.scene_id}_video`]) || isBusy}
-                              style={{
-                                width: "100%",
-                                background: "rgba(0, 0, 0, 0.4)",
-                                border: "1px solid rgba(168, 85, 247, 0.25)",
-                                borderRadius: "6px",
-                                padding: "0.5rem 0.7rem",
-                                color: "#f8fafc",
-                                fontSize: "12px",
-                                resize: "vertical",
-                                boxSizing: "border-box"
-                              }}
-                            />
+                              <div style={{ display: "flex", gap: "0.4rem", alignItems: "center", flexWrap: "wrap", marginTop: "auto" }}>
+                                <button
+                                  type="button"
+                                  className="primary-button"
+                                  disabled={Boolean(feedbackLoadingMap[`${scene.scene_id}_image`]) || isBusy || !imageFeedbackMap[scene.scene_id]?.trim()}
+                                  onClick={() => handleFeedbackRegenerate(scene.scene_id, "image", Math.max(4, Math.round(scene.target_duration)), isMultiShot, isMatched)}
+                                  style={{
+                                    fontSize: "11px",
+                                    padding: "5px 10px",
+                                    background: "#0284c7",
+                                    border: "none",
+                                    color: "#ffffff",
+                                    fontWeight: "bold"
+                                  }}
+                                  title="이미지 프롬프트를 AI가 수정한 뒤 이미지를 즉시 새로 만듭니다"
+                                >
+                                  {isMatched ? "🏁 클라이맥스 이미지 다시 생성" : "🎨 시작 이미지 다시 생성"}
+                                </button>
 
-                            {feedbackLoadingMap[`${scene.scene_id}_video`] && (
-                              <div style={{ fontSize: "11px", color: "#c084fc", fontWeight: "bold", display: "flex", alignItems: "center", gap: "4px" }}>
-                                <span className="spinner-icon">⏳</span> {feedbackLoadingMap[`${scene.scene_id}_video`]}
+                                <button
+                                  type="button"
+                                  className="secondary-button"
+                                  disabled={Boolean(feedbackLoadingMap[`${scene.scene_id}_image`]) || isBusy || !imageFeedbackMap[scene.scene_id]?.trim()}
+                                  onClick={() => handleFeedbackRegenerate(scene.scene_id, "prompt_image", Math.max(4, Math.round(scene.target_duration)), isMultiShot, isMatched)}
+                                  style={{ fontSize: "11px", padding: "4px 8px" }}
+                                  title="생성은 하지 않고 이미지 프롬프트만 수정합니다"
+                                >
+                                  ✏️ 프롬프트만 수정
+                                </button>
                               </div>
-                            )}
-
-                            <div style={{ display: "flex", gap: "0.4rem", alignItems: "center", flexWrap: "wrap", marginTop: "auto" }}>
-                              <button
-                                type="button"
-                                className="primary-button"
-                                disabled={Boolean(feedbackLoadingMap[`${scene.scene_id}_video`]) || isBusy || !hasStartImage || !videoFeedbackMap[scene.scene_id]?.trim()}
-                                onClick={() => handleFeedbackRegenerate(scene.scene_id, "video", Math.max(4, Math.round(scene.target_duration)), isMultiShot, isMatched)}
-                                style={{
-                                  fontSize: "11px",
-                                  padding: "5px 10px",
-                                  background: "linear-gradient(90deg, #7c3aed 0%, #db2777 100%)",
-                                  border: "none",
-                                  color: "#ffffff",
-                                  fontWeight: "bold"
-                                }}
-                                title="비디오 모션 프롬프트를 AI가 수정한 뒤 비디오를 즉시 새로 만듭니다"
-                              >
-                                🎬 피드백 반영 영상 다시 생성
-                              </button>
-
-                              <button
-                                type="button"
-                                className="secondary-button"
-                                disabled={Boolean(feedbackLoadingMap[`${scene.scene_id}_video`]) || isBusy || !videoFeedbackMap[scene.scene_id]?.trim()}
-                                onClick={() => handleFeedbackRegenerate(scene.scene_id, "prompt_video", Math.max(4, Math.round(scene.target_duration)), isMultiShot, isMatched)}
-                                style={{ fontSize: "11px", padding: "4px 8px" }}
-                                title="생성은 하지 않고 비디오 모션 프롬프트만 수정합니다"
-                              >
-                                ✏️ 프롬프트만 수정
-                              </button>
                             </div>
-                          </div>
 
+                            {/* 🎬 2. 영상(모션) 전용 피드백 */}
+                            <div
+                              style={{
+                                background: "rgba(124, 58, 237, 0.08)",
+                                border: "1px solid rgba(168, 85, 247, 0.3)",
+                                borderRadius: "8px",
+                                padding: "0.75rem",
+                                display: "flex",
+                                flexDirection: "column",
+                                gap: "0.5rem"
+                              }}
+                            >
+                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                                <strong style={{ fontSize: "12px", color: "#c084fc", display: "inline-flex", alignItems: "center", gap: "5px" }}>
+                                  {isMatched ? "🎬 원테이크 도킹 모션 피드백" : "🎬 영상(모션) 피드백"} ({currentVideoModel.name})
+                                </strong>
+                                {scene.last_video_feedback && (
+                                  <span style={{ fontSize: "10px", color: "#d8b4fe" }} title={scene.last_video_feedback}>
+                                    최근: "{scene.last_video_feedback.slice(0, 18)}..."
+                                  </span>
+                                )}
+                              </div>
+
+                              <textarea
+                                rows={2}
+                                value={videoFeedbackMap[scene.scene_id] ?? ""}
+                                onChange={(e) => setVideoFeedbackMap((prev) => ({ ...prev, [scene.scene_id]: e.target.value }))}
+                                placeholder={
+                                  isMatched
+                                    ? "이전 씬 끝에서 클라이맥스 목적지까지의 카메라 워킹 및 모션 수정 (예: 크레인 틸트업 속도 증가, 물방울 모션 강조...)"
+                                    : "카메라 워킹 및 동작 수정사항 입력 (예: 카메라가 아래에서 위로 빠르게 틸트업, 물방울이 튀는 움직임 강조...)"
+                                }
+                                disabled={Boolean(feedbackLoadingMap[`${scene.scene_id}_video`]) || isBusy}
+                                style={{
+                                  width: "100%",
+                                  background: "rgba(0, 0, 0, 0.4)",
+                                  border: "1px solid rgba(168, 85, 247, 0.25)",
+                                  borderRadius: "6px",
+                                  padding: "0.5rem 0.7rem",
+                                  color: "#f8fafc",
+                                  fontSize: "12px",
+                                  resize: "vertical",
+                                  boxSizing: "border-box"
+                                }}
+                              />
+
+                              {feedbackLoadingMap[`${scene.scene_id}_video`] && (
+                                <div style={{ fontSize: "11px", color: "#c084fc", fontWeight: "bold", display: "flex", alignItems: "center", gap: "4px" }}>
+                                  <span className="spinner-icon">⏳</span> {feedbackLoadingMap[`${scene.scene_id}_video`]}
+                                </div>
+                              )}
+
+                              <div style={{ display: "flex", gap: "0.4rem", alignItems: "center", flexWrap: "wrap", marginTop: "auto" }}>
+                                <button
+                                  type="button"
+                                  className="primary-button"
+                                  disabled={Boolean(feedbackLoadingMap[`${scene.scene_id}_video`]) || isBusy || !hasStartImage || !videoFeedbackMap[scene.scene_id]?.trim()}
+                                  onClick={() => handleFeedbackRegenerate(scene.scene_id, "video", Math.max(4, Math.round(scene.target_duration)), isMultiShot, isMatched)}
+                                  style={{
+                                    fontSize: "11px",
+                                    padding: "5px 10px",
+                                    background: "linear-gradient(90deg, #7c3aed 0%, #db2777 100%)",
+                                    border: "none",
+                                    color: "#ffffff",
+                                    fontWeight: "bold"
+                                  }}
+                                  title="비디오 모션 프롬프트를 AI가 수정한 뒤 비디오를 즉시 새로 만듭니다"
+                                >
+                                  🎬 피드백 반영 영상 다시 생성
+                                </button>
+
+                                <button
+                                  type="button"
+                                  className="secondary-button"
+                                  disabled={Boolean(feedbackLoadingMap[`${scene.scene_id}_video`]) || isBusy || !videoFeedbackMap[scene.scene_id]?.trim()}
+                                  onClick={() => handleFeedbackRegenerate(scene.scene_id, "prompt_video", Math.max(4, Math.round(scene.target_duration)), isMultiShot, isMatched)}
+                                  style={{ fontSize: "11px", padding: "4px 8px" }}
+                                  title="생성은 하지 않고 비디오 모션 프롬프트만 수정합니다"
+                                >
+                                  ✏️ 프롬프트만 수정
+                                </button>
+                              </div>
+                            </div>
+
+                          </div>
                         </div>
-                      </div>
 
 
-                    </article>
-                  );
-                })}
-              </div>
-            )}
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
 
+
+          </>)}
+
           {/* 🎬 3단계: 최종 9:16 쇼츠 렌더링 (Remotion / FFmpeg 엔진) */}
+          {view !== "production" && (
           <div
             style={{
               background: "linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%)",
@@ -3166,8 +3174,8 @@ export function ProductionPanel({
               </div>
             )}
 
-            {hasFinalVideo && <UploadMetaPanel projectId={projectId} />}
           </div>
+          )}
         </div>
       )}
 
