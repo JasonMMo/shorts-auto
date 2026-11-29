@@ -1,8 +1,8 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ProjectWorkflow } from "../src/components/ProjectWorkflow";
+import { buildWorkflowItems, ProjectWorkflow } from "../src/components/ProjectWorkflow";
 import type { StepStatus } from "../src/types";
 
 const stepStatuses: readonly StepStatus[] = [
@@ -15,15 +15,11 @@ const stepStatuses: readonly StepStatus[] = [
   { name: "Render", state: "waiting", message: "" }
 ];
 
-describe("ProjectWorkflow", () => {
-  afterEach(() => {
-    cleanup();
-  });
+describe("buildWorkflowItems", () => {
+  it("builds nine pipeline steps with YouTube upload last and marks the current step", () => {
+    const items = buildWorkflowItems({ currentStep: "Analysis", stepStatuses, hasAudio: true });
 
-  it("renders all seven workflow steps and marks the current step", () => {
-    render(<ProjectWorkflow currentStep="Analysis" stepStatuses={stepStatuses} />);
-
-    for (const step of [
+    expect(items.map((i) => i.name)).toEqual([
       "Reference",
       "Extract Audio",
       "STT",
@@ -31,21 +27,34 @@ describe("ProjectWorkflow", () => {
       "Candidates",
       "Script",
       "Production",
-      "Render"
-    ]) {
-      expect(screen.getByText(step)).toBeInTheDocument();
-    }
-
-    expect(screen.getByText("Analysis")).toHaveAttribute("aria-current", "step");
-    expect(screen.getByText("Analysis")).toHaveClass("active");
+      "Render",
+      "YouTube 업로드"
+    ]);
+    expect(items.filter((i) => i.isActive).map((i) => i.id)).toEqual(["analysis"]);
+    expect(items[0]).toMatchObject({ state: "succeeded", message: "Reference selected" });
+    expect(items[3]).toMatchObject({ state: "running", message: "Finding hooks" });
   });
 
-  it("renders persisted state and message for each workflow step", () => {
-    render(<ProjectWorkflow currentStep="Analysis" stepStatuses={stepStatuses} />);
+  it("marks render and upload steps from final video and saved upload meta", () => {
+    const items = buildWorkflowItems({ currentStep: "Render", stepStatuses, hasFinalVideo: true, hasUploadMeta: true });
 
-    expect(screen.getAllByText("Succeeded")).toHaveLength(2);
-    expect(screen.getByText("Running")).toBeInTheDocument();
-    expect(screen.getByText("Reference selected")).toBeInTheDocument();
-    expect(screen.getByText("Finding hooks")).toBeInTheDocument();
+    expect(items.find((i) => i.id === "render")?.state).toBe("succeeded");
+    expect(items.find((i) => i.id === "youtube")?.state).toBe("succeeded");
+  });
+});
+
+describe("ProjectWorkflow", () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  it("highlights the selected step and reports clicks", () => {
+    const items = buildWorkflowItems({ currentStep: "Analysis", stepStatuses, hasAudio: true });
+    const onSelectStep = vi.fn();
+    render(<ProjectWorkflow items={items} onSelectStep={onSelectStep} selectedStepId="script" />);
+
+    expect(screen.getByRole("button", { name: /Script/ })).toHaveAttribute("aria-current", "step");
+    fireEvent.click(screen.getByRole("button", { name: /Render/ }));
+    expect(onSelectStep).toHaveBeenCalledWith("render");
   });
 });
