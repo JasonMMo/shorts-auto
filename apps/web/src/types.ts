@@ -323,3 +323,27 @@ export interface VisualStyleItem {
 }
 
 
+
+export interface UploadMeta {
+  title: string;
+  title_options: string[];
+  description: string;
+  hashtags: string[];
+  tags: string[];
+  pinned_comment: string;
+  altered_content: boolean;
+  made_for_kids: boolean;
+  updated_at?: string | null;
+}
+
+export interface UploadPolicyCheck {
+  readonly level: "error" | "warning" | "ok";
+  readonly message: string;
+}
+
+export interface UploadMetaResponse {
+  readonly meta: UploadMeta;
+  readonly checks: readonly UploadPolicyCheck[];
+  readonly saved: boolean;
+  readonly description_with_hashtags: string;
+}
