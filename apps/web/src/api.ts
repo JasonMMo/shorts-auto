@@ -15,6 +15,8 @@ import type {
   SettingsStatus,
   TtsValidationResult,
   UpdateProjectPayload,
+  UploadMeta,
+  UploadMetaResponse,
   VideoSceneItem,
   VisualStyleItem
 } from "./types";
@@ -460,3 +462,20 @@ export function updateVisualStyle(
   );
 }
 
+
+export function fetchUploadMeta(projectId: string): Promise<UploadMetaResponse> {
+  return request<UploadMetaResponse>(`/api/projects/${encodeURIComponent(projectId)}/production/upload-meta`);
+}
+
+export function draftUploadMeta(projectId: string): Promise<UploadMetaResponse> {
+  return request<UploadMetaResponse>(`/api/projects/${encodeURIComponent(projectId)}/production/upload-meta/draft`, {
+    method: "POST"
+  });
+}
+
+export function saveUploadMeta(projectId: string, meta: UploadMeta): Promise<UploadMetaResponse> {
+  return request<UploadMetaResponse>(`/api/projects/${encodeURIComponent(projectId)}/production/upload-meta`, {
+    method: "PUT",
+    body: JSON.stringify(meta)
+  });
+}
