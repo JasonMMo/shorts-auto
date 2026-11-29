@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
   addDirectReference,
@@ -42,7 +42,14 @@ import { CandidateDraftsPanel } from "./components/CandidateDraftsPanel";
 import { FinalScriptPanel } from "./components/FinalScriptPanel";
 import { ProductionPanel } from "./components/ProductionPanel";
 import { ProjectDashboard } from "./components/ProjectDashboard";
-import { ProjectWorkflow } from "./components/ProjectWorkflow";
+import {
+  buildWorkflowItems,
+  ProjectWorkflow,
+  STATE_LABEL,
+  stepIdForCurrentStep,
+  type WorkflowStepId
+} from "./components/ProjectWorkflow";
+import { UploadMetaPanel } from "./components/UploadMetaPanel";
 import { ReferenceAnalysisPanel } from "./components/ReferenceAnalysisPanel";
 import { ReferenceSearchPanel } from "./components/ReferenceSearchPanel";
 import { ReferenceTranscriptPanel } from "./components/ReferenceTranscriptPanel";
@@ -313,6 +320,55 @@ export default function App() {
 
   const hasAudio = Boolean(selectedProject?.generated_files?.reference_audio);
   const hasSelectedReference = Boolean(selectedProject?.selected_reference_path || referenceState?.selected_reference);
+
+  // ── Production pipeline 내비게이션 (사이드바 서브메뉴 + 상단 workflow 바 공용) ──
+  const workflowItems = useMemo(
+    () =>
+      selectedProject
+        ? buildWorkflowItems({
+            currentStep: selectedProject.current_step,
+            stepStatuses: selectedProject.step_statuses,
+            hasAudio,
+            hasSelectedReference,
+            hasAnalysis: Boolean(referenceState?.analysis || selectedProject.generated_files?.reference_analysis),
+            isAudioBusy,
+            isSttBusy,
+            isAnalysisBusy,
+            hasFinalVideo: Boolean(productionState?.has_final_video),
+            hasUploadMeta: Boolean(productionState?.has_upload_meta)
+          })
+        : [],
+    [selectedProject, hasAudio, hasSelectedReference, referenceState, isAudioBusy, isSttBusy, isAnalysisBusy, productionState]
+  );
+  // 프로젝트별로 선택 단계를 기억하고, 프로젝트가 바뀌면 그 프로젝트의 현재 단계로 시작한다.
+  const [stepSelection, setStepSelection] = useState<{ projectId: string; stepId: WorkflowStepId } | null>(null);
+  const selectedStepId: WorkflowStepId =
+    selectedProject && stepSelection?.projectId === selectedProject.project_id
+      ? stepSelection.stepId
+      : stepIdForCurrentStep(selectedProject?.current_step ?? "Reference", hasAudio);
+  const stageHeadingRef = useRef<HTMLHeadingElement>(null);
+
+  function handleSelectStep(stepId: WorkflowStepId) {
+    if (!selectedProject) {
+      return;
+    }
+    setStepSelection({ projectId: selectedProject.project_id, stepId });
+    // 렌더 후 메인 영역 단계 제목으로 포커스 이동 (키보드·스크린리더 사용자도 위치를 바로 인지)
+    window.requestAnimationFrame(() => {
+      const heading = stageHeadingRef.current;
+      heading?.focus({ preventScroll: true });
+      heading?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }
+
+  function refreshProductionState() {
+    if (!selectedProject) {
+      return;
+    }
+    fetchProductionState(selectedProject.project_id)
+      .then(setProductionState)
+      .catch(() => undefined);
+  }
 
   async function handleExtractAudio() {
     if (!selectedProject) {
@@ -832,6 +888,9 @@ export default function App() {
           onDeleteProject={handleDeleteProject}
           projects={projects}
           selectedProjectId={selectedProject?.project_id ?? null}
+          pipelineItems={workflowItems}
+          selectedStepId={selectedStepId}
+          onSelectStep={handleSelectStep}
         />
       </aside>
 
@@ -874,83 +933,179 @@ export default function App() {
               </div>
             </header>
 
-            <div className="dashboard-grid">
-              <ReferenceSearchPanel
-                candidates={referenceState?.candidates ?? []}
-                isBusy={isReferenceBusy}
-                onAddDirect={handleAddDirectReference}
-                onSearch={handleReferenceSearch}
-                onSelect={handleSelectReference}
-                selectedReference={referenceState?.selected_reference ?? null}
-              />
-              <ProjectWorkflow
-                currentStep={selectedProject.current_step}
-                hasAnalysis={Boolean(referenceState?.analysis || selectedProject?.generated_files?.reference_analysis)}
-                hasAudio={hasAudio}
-                hasSelectedReference={hasSelectedReference}
-                isAnalysisBusy={isAnalysisBusy}
-                isAudioBusy={isAudioBusy}
-                isSttBusy={isSttBusy}
-                stepStatuses={selectedProject.step_statuses}
-              />
-              <ReferenceTranscriptPanel
-                hasAudio={hasAudio}
-                hasSelectedReference={hasSelectedReference}
-                isAudioBusy={isAudioBusy}
-                isSttBusy={isSttBusy}
-                onExtractAudio={handleExtractAudio}
-                onRunStt={handleRunStt}
-                referenceScript={referenceState?.reference_script ?? null}
-              />
-              <ReferenceAnalysisPanel
-                analysisMarkdown={referenceState?.analysis_markdown ?? null}
-                isBusy={isAnalysisBusy}
-                onAnalyze={handleAnalyzeReference}
-              />
-              <CandidateDraftsPanel
-                candidates={scriptsState?.candidates ?? []}
-                isBusy={isScriptBusy}
-                onGenerate={handleGenerateCandidates}
-                onSelect={handleSelectScriptCandidate}
-                selectedCandidateId={scriptsState?.selected_candidate?.candidate_id ?? null}
-                videoTitle={videoTitle}
-                onTitleChange={handleTitleChange}
-              />
-              <FinalScriptPanel
-                finalScript={scriptsState?.final_script ?? null}
-                isBusy={isScriptBusy}
-                onFinalize={handleFinalizeScript}
-                onUpdateFinalScript={handleUpdateFinalScript}
-                selectedCandidate={scriptsState?.selected_candidate ?? null}
-                ttsValidation={scriptsState?.tts_validation ?? null}
-                loopValidation={scriptsState?.loop_validation ?? null}
-              />
-              <ProductionPanel
-                hasFinalScript={Boolean(scriptsState?.final_script || selectedProject.generated_files?.final_script)}
-                isBusy={isProductionBusy}
-                onGenerateAllSceneImages={handleGenerateAllSceneImages}
-                onGenerateAssetSheet={handleGenerateAssetSheet}
-                onGenerateConcepts={handleGenerateConcepts}
-                onGenerateProduction={handleGenerateProduction}
-                onGenerateSceneImage={handleGenerateSceneImage}
-                onGenerateSceneVideo={handleGenerateSceneVideo}
-                onPassContinuity={handlePassContinuity}
-                onRegenerateWithFeedback={handleRegenerateSceneWithFeedback}
-                onUpdateScenePrompts={handleUpdateScenePrompts}
-                onApplySceneMotion={handleApplySceneMotion}
-                onUpdateVisualStyle={handleUpdateVisualStyle}
-                onRenderShorts={handleRenderShorts}
-                productionState={productionState}
-                projectId={selectedProject.project_id}
-                projectTitle={selectedProject.project_title}
-                videoTitle={videoTitle}
-                onTitleChange={handleTitleChange}
-                onUploadThumbnail={handleUploadThumbnail}
-                onGenerateThumbnail={handleGenerateThumbnail}
-                onSetThumbnailFromScene={handleSetThumbnailFromScene}
-                onDeleteThumbnail={handleDeleteThumbnail}
-              />
+            <ProjectWorkflow items={workflowItems} onSelectStep={handleSelectStep} selectedStepId={selectedStepId} />
 
+            {(() => {
+              const index = workflowItems.findIndex((item) => item.id === selectedStepId);
+              const item = workflowItems[index];
+              const prev = workflowItems[index - 1];
+              const next = workflowItems[index + 1];
+              return item ? (
+                <div className="step-stage__header">
+                  <div>
+                    <p className="eyebrow">
+                      Step {index + 1} / {workflowItems.length}
+                    </p>
+                    <h2 ref={stageHeadingRef} tabIndex={-1} className="step-stage__title">
+                      {item.name}
+                      <span className={`state-pill state-pill--${item.state}`}>{STATE_LABEL[item.state]}</span>
+                    </h2>
+                    {item.message ? <p className="step-stage__message">{item.message}</p> : null}
+                  </div>
+                  <div className="step-stage__nav">
+                    <button
+                      className="secondary-button"
+                      disabled={!prev}
+                      onClick={() => prev && handleSelectStep(prev.id)}
+                      type="button"
+                    >
+                      ← {prev?.name ?? "이전"}
+                    </button>
+                    <button
+                      className="secondary-button"
+                      disabled={!next}
+                      onClick={() => next && handleSelectStep(next.id)}
+                      type="button"
+                    >
+                      {next?.name ?? "다음"} →
+                    </button>
+                  </div>
+                </div>
+              ) : null;
+            })()}
+
+            <div className="step-stage">
+              {selectedStepId === "reference" && (
+                  <ReferenceSearchPanel
+                    candidates={referenceState?.candidates ?? []}
+                    isBusy={isReferenceBusy}
+                    onAddDirect={handleAddDirectReference}
+                    onSearch={handleReferenceSearch}
+                    onSelect={handleSelectReference}
+                    selectedReference={referenceState?.selected_reference ?? null}
+                  />
+              )}
+              {(selectedStepId === "extract-audio" || selectedStepId === "stt") && (
+                  <ReferenceTranscriptPanel
+                    hasAudio={hasAudio}
+                    hasSelectedReference={hasSelectedReference}
+                    isAudioBusy={isAudioBusy}
+                    isSttBusy={isSttBusy}
+                    onExtractAudio={handleExtractAudio}
+                    onRunStt={handleRunStt}
+                    activeStep={selectedStepId === "extract-audio" ? "extract-audio" : "stt"}
+                    referenceScript={referenceState?.reference_script ?? null}
+                  />
+              )}
+              {selectedStepId === "analysis" && (
+                  <ReferenceAnalysisPanel
+                    analysisMarkdown={referenceState?.analysis_markdown ?? null}
+                    isBusy={isAnalysisBusy}
+                    onAnalyze={handleAnalyzeReference}
+                  />
+              )}
+              {selectedStepId === "candidates" && (
+                  <CandidateDraftsPanel
+                    candidates={scriptsState?.candidates ?? []}
+                    isBusy={isScriptBusy}
+                    onGenerate={handleGenerateCandidates}
+                    onSelect={handleSelectScriptCandidate}
+                    selectedCandidateId={scriptsState?.selected_candidate?.candidate_id ?? null}
+                    videoTitle={videoTitle}
+                    onTitleChange={handleTitleChange}
+                  />
+              )}
+              {selectedStepId === "script" && (
+                  <FinalScriptPanel
+                    finalScript={scriptsState?.final_script ?? null}
+                    isBusy={isScriptBusy}
+                    onFinalize={handleFinalizeScript}
+                    onUpdateFinalScript={handleUpdateFinalScript}
+                    selectedCandidate={scriptsState?.selected_candidate ?? null}
+                    ttsValidation={scriptsState?.tts_validation ?? null}
+                    loopValidation={scriptsState?.loop_validation ?? null}
+                  />
+              )}
+              {selectedStepId === "production" && (
+                  <ProductionPanel
+                    key="production"
+                    view="production"
+                    hasFinalScript={Boolean(scriptsState?.final_script || selectedProject.generated_files?.final_script)}
+                    isBusy={isProductionBusy}
+                    onGenerateAllSceneImages={handleGenerateAllSceneImages}
+                    onGenerateAssetSheet={handleGenerateAssetSheet}
+                    onGenerateConcepts={handleGenerateConcepts}
+                    onGenerateProduction={handleGenerateProduction}
+                    onGenerateSceneImage={handleGenerateSceneImage}
+                    onGenerateSceneVideo={handleGenerateSceneVideo}
+                    onPassContinuity={handlePassContinuity}
+                    onRegenerateWithFeedback={handleRegenerateSceneWithFeedback}
+                    onUpdateScenePrompts={handleUpdateScenePrompts}
+                    onApplySceneMotion={handleApplySceneMotion}
+                    onUpdateVisualStyle={handleUpdateVisualStyle}
+                    onRenderShorts={handleRenderShorts}
+                    productionState={productionState}
+                    projectId={selectedProject.project_id}
+                    projectTitle={selectedProject.project_title}
+                    videoTitle={videoTitle}
+                    onTitleChange={handleTitleChange}
+                    onUploadThumbnail={handleUploadThumbnail}
+                    onGenerateThumbnail={handleGenerateThumbnail}
+                    onSetThumbnailFromScene={handleSetThumbnailFromScene}
+                    onDeleteThumbnail={handleDeleteThumbnail}
+                  />
+              )}
+              {selectedStepId === "render" && (
+                  <ProductionPanel
+                    key="render"
+                    view="render"
+                    hasFinalScript={Boolean(scriptsState?.final_script || selectedProject.generated_files?.final_script)}
+                    isBusy={isProductionBusy}
+                    onGenerateAllSceneImages={handleGenerateAllSceneImages}
+                    onGenerateAssetSheet={handleGenerateAssetSheet}
+                    onGenerateConcepts={handleGenerateConcepts}
+                    onGenerateProduction={handleGenerateProduction}
+                    onGenerateSceneImage={handleGenerateSceneImage}
+                    onGenerateSceneVideo={handleGenerateSceneVideo}
+                    onPassContinuity={handlePassContinuity}
+                    onRegenerateWithFeedback={handleRegenerateSceneWithFeedback}
+                    onUpdateScenePrompts={handleUpdateScenePrompts}
+                    onApplySceneMotion={handleApplySceneMotion}
+                    onUpdateVisualStyle={handleUpdateVisualStyle}
+                    onRenderShorts={handleRenderShorts}
+                    productionState={productionState}
+                    projectId={selectedProject.project_id}
+                    projectTitle={selectedProject.project_title}
+                    videoTitle={videoTitle}
+                    onTitleChange={handleTitleChange}
+                    onUploadThumbnail={handleUploadThumbnail}
+                    onGenerateThumbnail={handleGenerateThumbnail}
+                    onSetThumbnailFromScene={handleSetThumbnailFromScene}
+                    onDeleteThumbnail={handleDeleteThumbnail}
+                  />
+              )}
+              {selectedStepId === "youtube" &&
+                (productionState?.has_final_video ? (
+                  <section className="panel upload-stage" aria-label="YouTube 업로드 정보">
+                    <UploadMetaPanel projectId={selectedProject.project_id} onSaved={refreshProductionState} />
+                  </section>
+                ) : (
+                  <section className="panel">
+                    <p className="empty-state">
+                      최종 영상(final.mp4)을 렌더링한 뒤 업로드 정보를 작성할 수 있습니다.{" "}
+                      <button className="secondary-button" onClick={() => handleSelectStep("render")} type="button">
+                        8. Render로 이동
+                      </button>
+                    </p>
+                  </section>
+                ))}
+            </div>
+
+            <details className="aux-panels">
+              <summary>
+                작업 기록 · 생성 파일 ({selectedProject.job_history.length} jobs / {generatedFiles.length} files)
+              </summary>
+              <div className="dashboard-grid">
               <section className="panel" aria-labelledby="jobs-title">
                 <div className="section-header">
                   <div>
@@ -975,7 +1130,6 @@ export default function App() {
                   <p className="empty-state">아직 실행된 작업이 없습니다.</p>
                 )}
               </section>
-
               <section className="panel" aria-labelledby="files-title">
                 <div className="section-header">
                   <div>
@@ -997,7 +1151,8 @@ export default function App() {
                   <p className="empty-state">생성된 파일이 없습니다.</p>
                 )}
               </section>
-            </div>
+              </div>
+            </details>
           </article>
         ) : (
           <section className="panel empty-workspace" aria-label="Empty workspace">
